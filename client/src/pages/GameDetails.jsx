@@ -6,6 +6,8 @@ import * as AdminModule from "./Admin";
 
 import { useNavigate } from "react-router-dom";
 import { useEffect, useState } from "react";
+import { useParams } from "react-router-dom";
+import { getIGDBgame } from "../api";
 import "./GameDetails.css";
 
 const GameTrailer = GameTrailerModule.GameTrailer || GameTrailerModule.default;
@@ -14,33 +16,15 @@ const Comment = CommentModule.UserComment || CommentModule.default;
 const GameGallery = GameGalleryModule.GameGallery || GameGalleryModule.default;
 const AdminGameManage = AdminModule.AdminGameManage || AdminModule.default;
 
-function GameDetails({ game }) {
+function GameDetails() {
 
     const navigate = useNavigate();
+    const { id } = useParams();
 
+    const [game, setGame] = useState(null);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
     const [screenshotPreviews, setScreenshotPreviews] = useState([]);
-
-    useEffect(() => {
-        const screenshots = game.screenshots ?? [];
-        const objectUrls = [];
-
-        const imageUrls = screenshots.map(image => {
-            if (typeof image === "string") {
-                return image;
-            }
-
-            const imageUrl = URL.createObjectURL(image);
-            objectUrls.push(imageUrl);
-
-            return imageUrl;
-        });
-
-        setScreenshotPreviews(imageUrls);
-
-        return () => {
-            objectUrls.forEach(url => URL.revokeObjectURL(url));
-        };
-    }, [game.screenshots]);
 
     const comments = [
         {
@@ -54,6 +38,67 @@ function GameDetails({ game }) {
             text: "I love the freedom this game gives you."
         }
     ];
+
+    useEffect(() => {
+        let active = true;
+
+        async function fetchGame() {
+            try {
+                setLoading(true);
+                setError("");
+
+                const result = await getIGDBgame(id);
+
+                if (!active) {
+                    return 
+                }
+
+                const developer = result.involved_companies?.find(company => company.developer);
+
+                setGame({
+                    id: result.id,
+                    title: result.name,
+                    releaseDate: result.first_release_date
+                        ? new Date(result.first_release_date * 1000).toLocaleDateString()
+                        : "Unknown release date",
+                    developer: developer?.company?.name || "Unknown developer",
+                    cover: result.cover?.url
+                        ? `https:${result.cover.url.replace("t_thumb", "t_cover_big")}`
+                        : "",
+                    screenshots: result.screenshots?.map(
+                        image => `https:${image.url.replace("t_thumb", "t_screenshot_big")}`
+                    ) || [],
+                    trailerId: result.videos?.[0]?.video_id || "",
+                    genres: result.genres?.map(genre => genre.name) || [],
+                    platforms: result.platforms?.map(platform => platform.name) || [],
+                    description: result.summary || "No description available."
+                });
+
+            } catch (err) {
+                if (active) {
+                    setError(err.message);
+                }
+            } finally {
+                if (active) {
+                    setLoading(false);
+                }
+            }
+        }
+
+        fetchGame();
+
+        return () => {
+            active = false;
+        };
+    }, [id]);
+
+    if (loading) {
+        return <div className="game-details"><p>Loading game...</p></div>;
+    }
+
+    if (error || !game) {
+        return <div className="game-details"><p>{error || "Game not found."}</p></div>;
+    }
 
     return (
         <div className="game-details">
@@ -87,16 +132,16 @@ function GameDetails({ game }) {
                     <div className="game-trailer-cover">
 
                         <div className="game-cover-container">
-                            <img src={game.cover} alt={'${game.title} cover'} />
+                            <img src={game.cover} alt={`${game.title} cover`} />
                         </div>
                         
                         <div className="game-trailer-container">
-                            <GameTrailer videoId={game.trailerId} />
+                            {game.trailerId ? (<GameTrailer videoId={game.trailerId} />) : (<p>No trailer available.</p>)}
                         </div>
 
                     </div>
 
-                    <GameGallery images={screenshotPreviews} />
+                    <GameGallery images={game.screenshots} />
                     
                     <GameInfo genres={game.genres} platforms={game.platforms} description={game.description}/>
 

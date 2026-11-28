@@ -4,7 +4,7 @@ import { useNavigate } from "react-router-dom";
 
 import "./Navbar.css";
 
-function Navbar({ user }) {
+function Navbar({ user, onLogout }) {
     const [menuOpen, setMenuOpen] = useState(false);
     const nav = useNavigate();
 
@@ -28,6 +28,20 @@ function Navbar({ user }) {
                             <Link to="/profile">Profile</Link>
                             <Link to="/browse">Browse</Link>
                             <Link to="/add-game">Add Game</Link>
+                            {user && (
+                                <button
+                                    className="logout-button" onClick={async() => {
+                                        try {
+                                            await onLogout();
+                                            setMenuOpen(false);
+                                            nav("/");
+                                        } catch (error) {
+                                            console.error(error);
+                                        }
+                                    }}> Log Out
+                                </button>
+
+                            )}
                         </div>
                     )}
                 </div>

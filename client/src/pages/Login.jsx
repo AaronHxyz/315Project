@@ -29,14 +29,11 @@ function Login() {
         
 
         try{
-            await login(username, password)
-            getMe()
-                .then((userData) => {
-                if (active) setUser(userData);
-                })
-                .catch(() => {
-                if (active) setUser(null);
-                });
+            await login(username, password);
+            
+            const userData = await getMe();
+            setUser(userData);
+
             nav("/");
         } catch (error) {
             errorText.textContent = error.message;

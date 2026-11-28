@@ -93,16 +93,19 @@
 .game-list-item:hover{
     background-color: #f0f0f0;
 }
-.game-list-cover{
-    aspect-ratio: 3/4;
+.game-list-cover {
+    width: 180px;
+    height: 240px;
+    flex-shrink: 0;
     overflow: hidden;
     border-radius: 5px;
-    height: 300px;
+    background-color: #eaeaea;
 }
-.game-list-cover img{
+.game-list-cover img {
     width: 100%;
     height: 100%;
-    object-fit: cover;
+    object-fit: contain;
+    display: block;
     transition: .2s ease;
 }
 .game-list-item:hover .game-list-cover img{

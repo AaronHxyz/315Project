@@ -1,11 +1,10 @@
-
 require("dotenv").config();
 const express = require("express");
 const session = require("express-session");
 const cors = require("cors");
 const { getOne, run } = require("./postgres");
 const bcrypt = require("bcrypt");
-
+const { searchGames, getGamesByID } = require("./igdb");
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -126,6 +125,45 @@ app.get("/api/me", requireLogin, (req, res) => {
     res.json(req.session.user);
 });
 
+app.get("/api/igdb/search", async (req, res) => {
+    try {
+        const query = req.query.q;
+
+        if (!query || typeof query !== "string") {
+            return res.status(400).json({ message: "A search query is required" });
+        }
+
+        const games = await searchGames(query);
+        res.json(games);
+
+    } catch (error) { 
+        console.error("IGDB search error:", error);
+
+         res.status(500).json({ message: "Failed to search IGDB" });
+    }
+});
+
+app.get("/api/igdb/games/:id", async (req, res) => {
+    try {
+        const gameId = Number(req.params.id);
+
+        if (!Number.isInteger(gameId) || gameId <= 0) {
+            return res.status(400).json({ message: "Invalid game ID" });
+        }
+
+        const game = await getGamesByID(gameId);
+
+        if (!game) {
+            return res.status(404).json({ message: "Game not found" });
+        }
+
+        res.json(game);
+
+    } catch {
+        console.error("IGDB game details error:", error);
+        res.status(500).json({ message: "Failed to retrieve game details" });
+    }
+});
 
 app.listen(PORT, () => {
     console.log(`Server running at http://localhost:${PORT}`);
