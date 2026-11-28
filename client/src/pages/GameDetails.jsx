@@ -113,8 +113,7 @@ function GameDetails() {
                         <button
                             className="edit-game-button"
                             type="button"
-                            onClick={() => navigate("/edit-game")}
-                        >
+                            onClick={() => navigate(`/edit-game/${game.id}`)}>
                             Edit Game
                         </button>
                     )}
