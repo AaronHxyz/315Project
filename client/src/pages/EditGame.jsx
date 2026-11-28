@@ -1,34 +1,88 @@
-import { useNavigate } from "react-router-dom";
+import { useFetcher, useNavigate, useParams } from "react-router-dom";
 import { useState, useEffect } from "react";
+import { getIGDBgame } from "../api";
 import "./EditGame.css";
 
-function EditGame({ game, setGame }) {
+function EditGame() {
 
     const navigate = useNavigate();
+    const { id } = useParams();
 
-    const [title, setTitle] = useState(game.title);
-    const [description, setDescription] = useState(game.description);
-    const [company, setCompany] = useState(game.developer);
-    const [releaseDate, setReleaseDate] = useState(game.releaseDate);
-    const [platforms, setPlatforms] = useState(game.platforms.join(", "));
+    const [game, setGame] = useState(null);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
+
+    const [title, setTitle] = useState("");
+    const [description, setDescription] = useState("");
+    const [company, setCompany] = useState("");
+    const [releaseDate, setReleaseDate] = useState("");
+    const [platforms, setPlatforms] = useState("");
 
     const [coverImage, setCoverImage] = useState(null);
-    const [gameImages, setGameImages] = useState(game.screenshots);
+    const [originalCover, setOriginalCover] = useState("");
+    const [gameImages, setGameImages] = useState([]);
 
     const [coverPreview, setCoverPreview] = useState(null);
     const [gameImagePreviews, setGameImagePreviews] = useState([]);
 
     useEffect(() => {
+
+        let active = true;
+
+        async function fetchGame() {
+            try {
+                setLoading(true);
+                setError("");
+
+                const result = await getIGDBgame(id);
+
+                if (!active) {
+                    return;
+                }
+
+                const developer = result.involved_companies?.find(company => company.developer);
+
+                setGame(result);
+                setTitle(result.name || "");
+                setDescription(result.summary || "");
+                setCompany(developer?.company?.name || "");
+
+                setReleaseDate(result.first_release_date ? new Date(result.first_release_date * 1000).toISOString().split("T")[0] : "");
+
+                setPlatforms(result.platforms?.map(platform => platform.name).join(", ") || "");
+
+                setOriginalCover(result.cover?.url ? `https:${result.cover.url.replace("t_thumb", "t_cover_big")}` : "");
+
+                setGameImages(result.screenshots?.map(image => `https:${image.url.replace("t_thumb", "t_screenshot_big")}`) || []);
+            } catch (err) {
+                if (active) {
+                    setError(err.message);
+                }
+            } finally {
+                if (active) {
+                    setLoading(false);
+                }
+            }
+        }
+
+        fetchGame();
+
+        return () => {
+            active = false;
+        };
+    }, [id]);
+
+    useEffect(() => {
         if (!coverImage) {
-            setCoverPreview(game.cover || null);
+            setCoverPreview(originalCover || null);
             return;
         }
 
         const imageUrl = URL.createObjectURL(coverImage);
         setCoverPreview(imageUrl);
-
+        
         return () => URL.revokeObjectURL(imageUrl);
-    }, [coverImage, game.cover]);
+    }, [coverImage, originalCover]);
 
     useEffect(() => {
         const objectUrls = [];
@@ -50,6 +104,21 @@ function EditGame({ game, setGame }) {
             objectUrls.forEach(url => URL.revokeObjectURL(url));
         };
     }, [gameImages]);
+
+    if (loading) {
+        return <div className="edit-game-page"><p>Loading game...</p></div>;
+    } 
+
+    if (error || !game) {
+        return (
+            <div className="edit-game-page">
+                <p>{error || "Game not found."}</p>
+                <button onClick={() => navigate(-1)}>Go Back</button>
+            </div>
+        );
+    }
+
+    
 
     return (
         <div className="edit-game-page">
@@ -160,30 +229,10 @@ function EditGame({ game, setGame }) {
 
             </div>
 
-            <button className="save-game-button" type="button" onClick={saveFunction} > Save Changes </button>
+            <button className="save-game-button" type="button" onClick={() => alert("Loading and editing works, but saving changes to GameHub is not connected yet.")} > Save Changes </button>
 
         </div>
     );
-
-    function saveFunction() {
-
-        const updatedGame = {
-            ...game,
-            title: title,
-            description: description,
-            developer: company,
-            releaseDate: releaseDate,
-            platforms: platforms.split(",").map(platform => platform.trim()),
-            cover: coverImage || game.cover,
-            screenshots: gameImages
-        };
-
-        setGame(updatedGame);
-
-        alert("Game changes saved!");
-
-        navigate("/game/1");
-    }
 }
 
 export default EditGame;

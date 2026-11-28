@@ -159,7 +159,7 @@ app.get("/api/igdb/games/:id", async (req, res) => {
 
         res.json(game);
 
-    } catch {
+    } catch (error) {
         console.error("IGDB game details error:", error);
         res.status(500).json({ message: "Failed to retrieve game details" });
     }

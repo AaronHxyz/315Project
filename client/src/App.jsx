@@ -90,7 +90,7 @@ function App() {
         <Route path="/game/:id" element={<GameDetails />} />
         <Route path="/profile" element={<Profile user={currentUser} />} />
         <Route path="/edit-profile" element={<EditProfile user={currentUser} setUser={setUser} />} />
-        <Route path="/edit-game" element={<EditGame game={game} setGame={setGame} />} />
+        <Route path="/edit-game/:id" element={<EditGame />} />
         <Route path="/add-game" element={<AddGame />} />
         <Route path="/admin" element={<AdminHome />} />
         <Route path="/admin/manage" element={<AdminManage />} />
