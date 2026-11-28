@@ -17,6 +17,17 @@ export async function login(username, password) {
     }
     return true;
 }
+
+export async function logout() {
+    const response = await fetch(`${API_BASE_URL}/logout`, {
+        method: "POST",
+        credentials: "include",
+    });
+
+    if (!response.ok) {
+        throw new Error("Logout failed");
+    }
+}
 export async function signup(username, email, password) {
     const response = await fetch(`${API_BASE_URL}/register`, {
         method: "POST",
@@ -31,6 +42,26 @@ export async function signup(username, email, password) {
         throw new Error(errorData.message || "Registration failed");
     }
     return true;
+}
+
+export async function searchIGDBgames(query) {
+    const response = await fetch(`${API_BASE_URL}/igdb/search?q=${encodeURIComponent(query)}`);
+
+    if (!response.ok) {
+        throw new Error("Failed to search for games");
+    }
+
+    return await response.json();
+}
+
+export async function getIGDBgame(id) {
+    const response = await fetch(`${API_BASE_URL}/igdb/games/${id}`);
+
+    if (!response.ok) {
+        throw new Error("Failed to search for games");
+    }
+
+    return await response.json();
 }
 
 export async function getMe(){

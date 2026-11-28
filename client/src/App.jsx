@@ -15,7 +15,7 @@ import AddGame from "./pages/AddGame";
 import EditProfile from "./pages/EditProfile";
 
 import {AdminHome, AdminManage} from "./pages/Admin";
-import { getMe } from "./api";
+import { getMe, logout } from "./api";
 
 export let user = null;
 const userListeners = new Set();
@@ -71,9 +71,14 @@ function App() {
     };
   }, []);
 
+  async function handleLogout() {
+    await logout();
+    setUser(null);
+  }
+
   return (
     <>
-      <Navbar user={currentUser} />
+      <Navbar user={currentUser} onLogout={handleLogout} />
 
       <Routes>
         <Route path="/" element={<HomePage/>} />
@@ -82,7 +87,7 @@ function App() {
         <Route path="/login" element={<Login />} />
         <Route path="/signup" element={<Signup />} />
 
-        <Route path="/game/:id" element={<GameDetails game={game} />} />
+        <Route path="/game/:id" element={<GameDetails />} />
         <Route path="/profile" element={<Profile user={currentUser} />} />
         <Route path="/edit-profile" element={<EditProfile user={currentUser} setUser={setUser} />} />
         <Route path="/edit-game" element={<EditGame game={game} setGame={setGame} />} />

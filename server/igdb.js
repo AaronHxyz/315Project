@@ -1,0 +1,76 @@
+const IGDB_BASE_URL = "https://api.igdb.com/v4";
+const TWITCH_TOKEN_URL = "https://id.twitch.tv/oauth2/token";
+
+let accessToken = null;
+let tokenExpiresAt = 0;
+
+async function getAccessToken() {
+    if (accessToken && Date.now() < tokenExpiresAt) {
+        return accessToken;
+    }
+
+    const params = new URLSearchParams({ client_id: process.env.IGDB_CLIENT_ID, client_secret: process.env.IGDB_CLIENT_SECRET, grant_type: "client_credentials",});
+    const response = await fetch(`${TWITCH_TOKEN_URL}?${params}`, {method: "POST",});
+
+    if (!response.ok) {
+        throw new Error("Failed to authenticate with Twitch");
+    }
+
+    const data = await response.json();
+
+    accessToken = data.access_token;
+    tokenExpiresAt = Date.now() + (data.expires_in - 60) * 1000;
+
+    return accessToken;
+}
+
+async function searchGames(query) {
+    const token = await getAccessToken();
+
+    const safeQuery = query.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+
+    const response = await fetch(`${IGDB_BASE_URL}/games`, {
+        method: "POST",
+        headers: {"Client-ID": process.env.IGDB_CLIENT_ID, "Authorization": `Bearer ${token}`, "Content-Type": "text/plain",},
+        body: `search "${safeQuery}"; fields name, summary, first_release_date, rating, cover.url, genres.name; limit 10;`,});
+
+    if (!response.ok) {
+        throw new Error("Failed to authenticate with Twitch");
+    }
+
+    return await response.json();
+}
+
+async function getGamesByID(id) {
+    const token = await getAccessToken();
+
+    const response = await fetch(`${IGDB_BASE_URL}/games`, {
+        method: "POST", 
+        headers: {"Client-ID": process.env.IGDB_CLIENT_ID,  "Authorization": `Bearer ${token}`, "Content-Type": "text/plain",},
+        body: `
+            fields
+                name,
+                summary,
+                first_release_date,
+                cover.url,
+                screenshots.url,
+                videos.video_id,
+                genres.name,
+                platforms.name,
+                involved_companies.developer,
+                involved_companies.company.name;
+            where id = ${id};
+            limit 1;
+        `,
+    });
+
+    if (!response.ok) {
+        throw new Error("Failed to retrieve game from IGDB");
+    }
+
+    const games = await response.json();
+    return games[0] || null;
+
+}
+
+module.exports = { searchGames, getGamesByID };
