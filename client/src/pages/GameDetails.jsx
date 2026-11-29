@@ -9,6 +9,7 @@ import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { getIGDBgame } from "../api";
 import { SaveGame } from "../components/GameInfo/SaveGame";
+import {GameComments} from "../components/Comments/GameComments";
 import "./GameDetails.css";
 
 const GameTrailer = GameTrailerModule.GameTrailer || GameTrailerModule.default;
@@ -163,16 +164,7 @@ function GameDetails({loggedInUser}) {
                 </div>
             </div>
 
-            <div className="comment-section">
-                <h2>Comments</h2>
-
-                <div className="comment-input">
-                    <textarea placeholder="Write a comment..." />
-                    <button type="button">Add Comment</button>
-                </div>
-
-                {comments.map((comment) => (<Comment key={comment.id} username={comment.username} text={comment.text} />))}
-            </div>
+            <GameComments gameId={game.id} loggedInUser={loggedInUser} />
         </div>
     );
 }

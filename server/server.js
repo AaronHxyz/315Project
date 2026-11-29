@@ -166,6 +166,10 @@ app.get("/api/igdb/games/:id", async (req, res) => {
 });
 
 
+// ==========================================
+// 2. User and Saved Games Routes
+// ==========================================
+
 
 app.get("/api/users/:handle", async (req, res) => {
     try {
@@ -249,6 +253,104 @@ app.delete("/api/users/@me/games/:saveType/:gameId", requireLogin, async (req, r
     }
     catch (error) {
         console.error("Error deleting saved game:", error);
+        res.status(500).json({ message: "Internal server error" });
+    }
+});
+
+
+// ==========================================
+// 3. Game comments/revies
+// ==========================================
+
+app.get("/api/games/:gameId/comments", async (req, res) => {
+    try {
+        const gameId = Number(req.params.gameId);
+        if (!Number.isInteger(gameId) || gameId <= 0) {
+            return res.status(400).json({ message: "Invalid game ID" });
+        }
+        const comments = await get(`
+            SELECT
+                c.id,
+                c.comment,
+                c.created_at,
+                c.modified_at,
+                c.game_id,
+                u.username
+            FROM public."GameComments" c
+            JOIN public."users" u ON c.user_id = u.id
+            WHERE c.game_id = $1
+            ORDER BY c.created_at DESC
+        `, [gameId]);
+        res.json(comments);
+    } catch (error) {
+        console.error("Error fetching comments:", error);
+        res.status(500).json({ message: "Internal server error" });
+    }
+});
+
+app.post("/api/games/:gameId/comments", requireLogin, async (req, res) => {
+    try {
+        const gameId = Number(req.params.gameId);
+        const { comment } = req.body;
+        if (!Number.isInteger(gameId) || gameId <= 0) {
+            return res.status(400).json({ message: "Invalid game ID" });
+        }
+        if (typeof comment !== "string" || comment.trim() === "") {
+            return res.status(400).json({ message: "Comment cannot be empty" });
+        }
+        if (comment.length > 1000) {
+            return res.status(400).json({ message: "Comment is too long" });
+        }
+        await run("INSERT INTO public.\"GameComments\" (user_id, game_id, comment) VALUES ($1, $2, $3)", [req.session.user.id, gameId, comment]);
+        res.status(201).json({ message: "Created" });
+    } catch (error) {
+        console.error("Error adding comment:", error);
+        res.status(500).json({ message: "Internal server error" });
+    }
+});
+
+app.patch("/api/games/:gameId/comments/:commentId", requireLogin, async (req, res) => {
+    try {
+        const gameId = Number(req.params.gameId);
+        const commentId = Number(req.params.commentId);
+        const { comment } = req.body;
+        if (!Number.isInteger(gameId) || gameId <= 0 || !Number.isInteger(commentId) || commentId <= 0) {
+            return res.status(400).json({ message: "Invalid game ID or comment ID" });
+        }
+        if (typeof comment !== "string" || comment.trim() === "") {
+            return res.status(400).json({ message: "Comment cannot be empty" });
+        }
+        if (comment.length > 1000) {
+            return res.status(400).json({ message: "Comment is too long" });
+        }
+
+        const editCount = await run("UPDATE public.\"GameComments\" SET comment = $1, modified_at = NOW() WHERE id = $2 AND user_id = $3 AND game_id = $4", [comment, commentId, req.session.user.id, gameId]);
+        if (editCount === 0) {
+            return res.status(404).json({ message: "Comment not found" });
+        }
+        res.status(204).send();
+    }
+    catch (error) {
+        console.error("Error editing comment:", error);
+        res.status(500).json({ message: "Internal server error" });
+    }
+});
+
+app.delete("/api/games/:gameId/comments/:commentId", requireLogin, async (req, res) => {
+    try {
+        const gameId = Number(req.params.gameId);
+        const commentId = Number(req.params.commentId);
+        if (!Number.isInteger(gameId) || gameId <= 0 || !Number.isInteger(commentId) || commentId <= 0) {
+            return res.status(400).json({ message: "Invalid game ID or comment ID" });
+        }
+        const deleteCount = await run("DELETE FROM public.\"GameComments\" WHERE id = $1 AND user_id = $2 AND game_id = $3", [commentId, req.session.user.id, gameId]);
+        if (deleteCount === 0) {
+            return res.status(404).json({ message: "Comment not found" });
+        }
+        res.status(204).send();
+    }
+    catch (error) {
+        console.error("Error deleting comment:", error);
         res.status(500).json({ message: "Internal server error" });
     }
 });
