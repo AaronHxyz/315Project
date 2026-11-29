@@ -220,16 +220,35 @@ app.put("/api/users/@me/games/:saveType/:gameId", requireLogin, async (req, res)
         if (!Number.isInteger(gameIdNum) || gameIdNum <= 0) {
             return res.status(400).json({ message: "Invalid game ID" });
         }
-        const existingEntry = await getOne("SELECT * FROM SavedGames WHERE user_id = $1 AND game_id = $2", [req.session.user.id, gameIdNum]);
+        const existingEntry = await getOne(`SELECT * FROM public."SavedGames" WHERE user_id = $1 AND game_id = $2`, [req.session.user.id, gameIdNum]);
         if (existingEntry) {
-            await run("UPDATE SavedGames SET save_type = $1 WHERE user_id = $2 AND game_id = $3", [saveType, req.session.user.id, gameIdNum]);
+            await run("UPDATE public.\"SavedGames\" SET save_type = $1 WHERE user_id = $2 AND game_id = $3", [saveType, req.session.user.id, gameIdNum]);
         } else {
-            await run("INSERT INTO SavedGames (user_id, game_id, save_type) VALUES ($1, $2, $3)", [req.session.user.id, gameIdNum, saveType]);
+            await run("INSERT INTO public.\"SavedGames\" (user_id, game_id, save_type) VALUES ($1, $2, $3)", [req.session.user.id, gameIdNum, saveType]);
         }
         res.status(204).send();
     }
     catch (error) {
         console.error("Error saving game:", error);
+        res.status(500).json({ message: "Internal server error" });
+    }
+});
+app.delete("/api/users/@me/games/:saveType/:gameId", requireLogin, async (req, res) => {
+    try {
+        const { saveType, gameId } = req.params;
+        const validSaveTypes = ["currently_playing", "wishlisted", "favorite", "completed"];
+        if (!validSaveTypes.includes(saveType)) {
+            return res.status(400).json({ message: "Invalid save type" });
+        }
+        const gameIdNum = Number(gameId);
+        if (!Number.isInteger(gameIdNum) || gameIdNum <= 0) {
+            return res.status(400).json({ message: "Invalid game ID" });
+        }
+        await run("DELETE FROM public.\"SavedGames\" WHERE user_id = $1 AND game_id = $2 AND save_type = $3", [req.session.user.id, gameIdNum, saveType]);
+        res.status(204).send();
+    }
+    catch (error) {
+        console.error("Error deleting saved game:", error);
         res.status(500).json({ message: "Internal server error" });
     }
 });

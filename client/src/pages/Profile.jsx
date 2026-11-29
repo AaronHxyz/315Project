@@ -101,7 +101,7 @@ function Profile({ loggedInUser }) {
                     )}
                 </div>
                 <GameGrid
-                    games={[...savedGames.filter(game => game.save_type === 'wishlist')]}
+                    games={[...savedGames.filter(game => game.save_type === 'wishlisted')]}
                     title=""
                     hasLimit={false}
                 />

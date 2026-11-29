@@ -8,6 +8,7 @@ import { useNavigate } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { getIGDBgame } from "../api";
+import { SaveGame } from "../components/GameInfo/SaveGame";
 import "./GameDetails.css";
 
 const GameTrailer = GameTrailerModule.GameTrailer || GameTrailerModule.default;
@@ -16,7 +17,7 @@ const Comment = CommentModule.UserComment || CommentModule.default;
 const GameGallery = GameGalleryModule.GameGallery || GameGalleryModule.default;
 const AdminGameManage = AdminModule.AdminGameManage || AdminModule.default;
 
-function GameDetails() {
+function GameDetails({loggedInUser}) {
 
     const navigate = useNavigate();
     const { id } = useParams();
@@ -25,6 +26,7 @@ function GameDetails() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
     const [screenshotPreviews, setScreenshotPreviews] = useState([]);
+    const [showSaveGame, setShowSaveGame] = useState(false);
 
     const comments = [
         {
@@ -100,6 +102,7 @@ function GameDetails() {
         return <div className="game-details"><p>{error || "Game not found."}</p></div>;
     }
 
+
     return (
         <div className="game-details">
 
@@ -109,17 +112,30 @@ function GameDetails() {
                 <div className="game-heading-bottom">
                     <p>{game.releaseDate} | {game.developer}</p>
 
-                    {sessionStorage.getItem("admin") !== "true" && (
+                    {loggedInUser && (
+                        <div>
                         <button
                             className="edit-game-button"
                             type="button"
-                            onClick={() => navigate(`/edit-game/${game.id}`)}>
-                            Edit Game
+                            onClick={() => setShowSaveGame(!showSaveGame)}>
+                            Save Game
                         </button>
+                        { showSaveGame && (
+                            <SaveGame shown={showSaveGame} gameId={game.id} userName={loggedInUser.username} />
+                        )}
+                        </div>
                     )}
 
-                    {sessionStorage.getItem("admin") == "true" && (
-                        <AdminGameManage game={game} />
+                    {loggedInUser && loggedInUser.role === "admin" && (
+                        <>
+                            <button
+                                className="edit-game-button"
+                                type="button"
+                                onClick={() => navigate(`/edit-game/${game.id}`)}>
+                                Edit Game
+                            </button>
+                            <AdminGameManage game={game} />
+                        </>
                     )}
                 </div>
 
