@@ -74,3 +74,30 @@ export async function getMe(){
     }
     return await response.json();
 }
+
+
+export async function getUserByHandle(handle) {
+    const response = await fetch(`${API_BASE_URL}/users/${handle}`, {
+        method: "GET",
+        credentials: "include",
+    });
+    if (!response.ok) {
+        const errorData = await response.json();
+        console.error("Error fetching user data:", errorData.message || "Unknown error");
+        return;
+    }
+    return await response.json();
+}
+
+export async function fetchSavedGameUser(handle) {
+    const response = await fetch(`${API_BASE_URL}/users/${handle}/games`, {
+        method: "GET",
+        credentials: "include",
+    });
+    if (!response.ok) {
+        const errorData = await response.json();
+        console.error("Error fetching user's saved games:", errorData.message || "Unknown error");
+        return;
+    }
+    return await response.json();
+}

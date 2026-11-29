@@ -22,6 +22,9 @@ export function GameGrid({ games, title = null, hasLimit = true, filter="", flag
                         <GameCard key={game.id} game={game} />
                     ))
                 )}
+                {games.length === 0 && (
+                    <p className="no-games-message">No games found.</p>
+                )}
             </div>
         </div>
     )

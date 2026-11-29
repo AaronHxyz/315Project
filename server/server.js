@@ -2,9 +2,9 @@ require("dotenv").config();
 const express = require("express");
 const session = require("express-session");
 const cors = require("cors");
-const { getOne, run } = require("./postgres");
+const { getOne, run, get } = require("./postgres");
 const bcrypt = require("bcrypt");
-const { searchGames, getGamesByID } = require("./igdb");
+const { searchGames, getGamesByID, fetchGamesByIds } = require("./igdb");
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -164,6 +164,76 @@ app.get("/api/igdb/games/:id", async (req, res) => {
         res.status(500).json({ message: "Failed to retrieve game details" });
     }
 });
+
+
+
+app.get("/api/users/:handle", async (req, res) => {
+    try {
+        const handle = req.params.handle;
+        if (!isValidUsername(handle)) {
+            return res.status(400).json({ message: "Invalid username" });
+        }
+        const user = await getOne("SELECT id,username,role,created_at FROM users WHERE username = $1", [handle]);
+        if (!user) {
+            return res.status(404).json({ message: "User not found" });
+        }
+        res.json(user);
+    } catch (error) {
+        console.error("Error fetching user data:", error);
+        res.status(500).json({ message: "Internal server error" });
+    }
+});
+
+app.get("/api/users/:handle/games", async (req, res) => {
+    try {
+        const handle = req.params.handle;
+        if (!isValidUsername(handle)) {
+            return res.status(400).json({ message: "Invalid username" });
+        }
+        const user = await getOne("SELECT id FROM users WHERE username = $1", [handle]);
+        if (!user) {
+            return res.status(404).json({ message: "User not found" });
+        }
+        const gameIds = await get(`SELECT game_id, save_type FROM public."SavedGames" WHERE user_id = $1`, [user.id]);
+        if (!gameIds || gameIds.length === 0) {
+            return res.json([]);
+        }
+        const games = await fetchGamesByIds(gameIds.map(g => g.game_id));
+        const gamesWithSaveType = games.map((game) => {
+            const saveType = gameIds.find((g) => g.game_id === game.id)?.save_type || null;
+            return { title: game.name, id: game.id, cover: game.cover.url, save_type: saveType };
+        });
+        res.json(gamesWithSaveType);
+    } catch (error) {
+        console.error("Error fetching user's games:", error);
+        res.status(500).json({ message: "Internal server error" });
+    }
+});
+app.put("/api/users/@me/games/:saveType/:gameId", requireLogin, async (req, res) => {
+    try {
+        const { saveType, gameId } = req.params;
+        const validSaveTypes = ["currently_playing", "wishlisted", "favorite", "completed"];
+        if (!validSaveTypes.includes(saveType)) {
+            return res.status(400).json({ message: "Invalid save type" });
+        }
+        const gameIdNum = Number(gameId);
+        if (!Number.isInteger(gameIdNum) || gameIdNum <= 0) {
+            return res.status(400).json({ message: "Invalid game ID" });
+        }
+        const existingEntry = await getOne("SELECT * FROM SavedGames WHERE user_id = $1 AND game_id = $2", [req.session.user.id, gameIdNum]);
+        if (existingEntry) {
+            await run("UPDATE SavedGames SET save_type = $1 WHERE user_id = $2 AND game_id = $3", [saveType, req.session.user.id, gameIdNum]);
+        } else {
+            await run("INSERT INTO SavedGames (user_id, game_id, save_type) VALUES ($1, $2, $3)", [req.session.user.id, gameIdNum, saveType]);
+        }
+        res.status(204).send();
+    }
+    catch (error) {
+        console.error("Error saving game:", error);
+        res.status(500).json({ message: "Internal server error" });
+    }
+});
+
 
 app.listen(PORT, () => {
     console.log(`Server running at http://localhost:${PORT}`);
