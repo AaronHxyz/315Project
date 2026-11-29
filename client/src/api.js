@@ -111,3 +111,24 @@ export async function updateSavedGame(gameId, saveType, saved){
     return response.ok;
 }
 
+export async function call(endpoint, method = "GET", body = null) {
+    const options = {
+        method,
+        headers: {
+            "Content-Type": "application/json",
+        },
+        credentials: "include",
+    };
+    if (body) {
+        options.body = JSON.stringify(body);
+    }
+    const response = await fetch(`${API_BASE_URL}${endpoint}`, options);
+    if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.message || "Request failed");
+    }
+    if (response.status === 204) {
+        return null; // No content to return
+    }
+    return await response.json();
+}

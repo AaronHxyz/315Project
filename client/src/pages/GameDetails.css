@@ -92,6 +92,16 @@
     gap: 10px;
     margin: 20px 0;
 }
+.comment-input textarea {
+    width: 100%;
+    min-height: 100px;
+    max-height: 300px;
+    padding: 12px;
+    font-size: 16px;
+    resize: vertical;
+    font-family: inherit;
+    border-radius: 8px;
+}
 
 .comment-input button {
     align-self: flex-end;
