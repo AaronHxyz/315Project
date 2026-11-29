@@ -15,14 +15,14 @@ export function SaveGame({ shown, gameId, userName }) {
                 if (!savedGame) {
                     setSavedState({
                         wishlisted: false,
-                        currentlyPlaying: false,
+                        currently_playing: false,
                         favorite: false,
                     });
                     return;
                 }
                 setSavedState({
                     wishlisted: savedGame.save_type === "wishlisted",
-                    currentlyPlaying: savedGame.save_type === "currently_playing",
+                    currently_playing: savedGame.save_type === "currently_playing",
                     favorite: savedGame.save_type === "favorite",
                 });
             } catch (error) {
@@ -39,7 +39,7 @@ export function SaveGame({ shown, gameId, userName }) {
 
             const checkboxStates = {
                 wishlisted: false,
-                currentlyPlaying: false,
+                currently_playing: false,
                 favorite: false,
             };
             if (isSaved) {
@@ -77,18 +77,18 @@ export function SaveGame({ shown, gameId, userName }) {
 
                     <input
                         type="checkbox"
-                        id="currentlyPlaying"
-                        checked={savedState.currentlyPlaying}
+                        id="currently_playing"
+                        checked={savedState.currently_playing}
                         onChange={(event) => {
                             const isSaved = event.target.checked;
                             setSavedState((currentState) => ({
                                 ...currentState,
-                                currentlyPlaying: isSaved,
+                                currently_playing: isSaved,
                             }));
                             handleSaveGame('currently_playing', isSaved);
                         }}
                     />
-                    <label htmlFor="currentlyPlaying">Currently Playing</label>
+                    <label htmlFor="currently_playing">Currently Playing</label>
                 </div>
                 <div>
 
