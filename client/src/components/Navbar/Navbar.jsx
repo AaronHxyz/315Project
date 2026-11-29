@@ -25,7 +25,9 @@ function Navbar({ user, onLogout }) {
                     {menuOpen && (
                         <div className="dropdown-menu" onClick={() => setMenuOpen(false)}>
                             <Link to="/">Home</Link>
-                            <Link to="/profile">Profile</Link>
+                            {user && (
+                                <Link to={`/profile/${user.username}`}>Profile</Link>
+                            )}
                             <Link to="/browse">Browse</Link>
                             <Link to="/add-game">Add Game</Link>
                             {user && (
@@ -60,7 +62,7 @@ function Navbar({ user, onLogout }) {
 
             <div className="navbar-auth">
                 {user ? (
-                    <Link to="/profile">Profile</Link>
+                    <Link to={`/profile/${user.username}`}>Profile</Link>
                 ) : (
                     <>
                         <Link to="/login">Log In</Link>

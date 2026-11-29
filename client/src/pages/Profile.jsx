@@ -1,51 +1,55 @@
 import ProfileHeader from "../components/Profile/ProfileHeader";
 import { GameGrid } from "../components/GameCard/GameGrid";
 import { useNavigate } from "react-router";
+import { useParams } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { getUserByHandle, fetchSavedGameUser } from "../api";
 
 import "./Profile.css";
 
-function Profile({ user }) {
-    if (!user) {
-        const nav = useNavigate();
-        nav("/login");
-        return null;
+function Profile({ loggedInUser }) {
+    const { handle } = useParams();
+
+    const [user, setUser] = useState(null);
+    const [pageState, setPageState] = useState('loading');
+
+    const [savedGames, setSavedGames] = useState([]);
+
+    useEffect(() => {
+        console.log(`Fetching user data for handle: ${handle}`);
+        async function fetchUser() {
+            const userData = await getUserByHandle(handle);
+            if (!userData){
+                setPageState('no_user');
+                return;
+            }
+            setUser(userData);
+            const savedGamesData = await fetchSavedGameUser(handle);
+            setSavedGames(savedGamesData);
+            setPageState('ok');
+        }
+
+        fetchUser();
+    }, [handle]);
+
+    if (pageState === 'loading') {
+        console.log("Loading user data...");
+        return (
+            <div className="profile-page">
+                <h1>Loading...</h1>
+            </div>
+        );
     }
-
-    const currentlyPlaying = [
-        {
-            id: 1,
-            title: "Minecraft",
-            cover: "/dev/gameCovers/minecraft.webp"
-        },
-        {
-            id: 2,
-            title: "Zelda",
-            cover: "/dev/gameCovers/zelda.webp"
-        },
-        {
-            id: 3,
-            title: "Valheim",
-            cover: "/dev/gameCovers/valheim.webp"
-        }
-    ];
-
-    const wishlist = [
-        {
-            id: 4,
-            title: "Enshrouded",
-            cover: "/dev/gameCovers/enshrouded.webp"
-        },
-        {
-            id: 5,
-            title: "Phantom Blade",
-            cover: "/dev/gameCovers/phantomBlade.webp"
-        },
-        {
-            id: 6,
-            title: "Call of Duty",
-            cover: "/dev/gameCovers/callOfDuty.webp"
-        }
-    ];
+    if (pageState === 'no_user') {
+        console.log("User not found.");
+        return (
+            <div className="profile-page">
+                <h1>User not found</h1>
+                <Link to="/browse" className="btn-link">Back to Browse</Link>
+            </div>
+        );
+    }
 
     return (
         <div className="profile-page">
@@ -57,21 +61,48 @@ function Profile({ user }) {
                 reviews={user.reviews}
                 currentlyPlaying={user.currentlyPlaying}
                 completed={user.completed}
+                isUser={loggedInUser && loggedInUser.username === user.username}
             />
 
 
             <div className="profile-game-section">
+                <div className="home-head">
+                    <h2>Favorites</h2>
+                    { loggedInUser && loggedInUser.username === user.username && (
+                        <Link to="/browse" className="btn btn-primary btn-sm">Add Game</Link>
+                    )}
+                </div>
                 <GameGrid
-                    games={currentlyPlaying}
-                    title="Currently Playing"
+                    games={[...savedGames.filter(game => game.save_type === 'favorite')]}
+                    title=""
                     hasLimit={false}
                 />
             </div>
 
             <div className="profile-game-section">
+                <div className="home-head">
+                    <h2>Currently Playing</h2>
+                    { loggedInUser && loggedInUser.username === user.username && (
+                        <Link to="/browse" className="btn btn-primary btn-sm">Add Game</Link>
+                    )}
+                </div>
                 <GameGrid
-                    games={wishlist}
-                    title="Wishlist"
+                    games={[...savedGames.filter(game => game.save_type === 'currently_playing')]}
+                    title=""
+                    hasLimit={false}
+                />
+            </div>
+
+            <div className="profile-game-section">
+                <div className="home-head">
+                    <h2>Wishlist</h2>
+                    { loggedInUser && loggedInUser.username === user.username && (
+                        <Link to="/browse" className="btn btn-primary btn-sm">Add Game</Link>
+                    )}
+                </div>
+                <GameGrid
+                    games={[...savedGames.filter(game => game.save_type === 'wishlist')]}
+                    title=""
                     hasLimit={false}
                 />
             </div>

@@ -73,4 +73,29 @@ async function getGamesByID(id) {
 
 }
 
-module.exports = { searchGames, getGamesByID };
+async function fetchGamesByIds(ids) {
+    const token = await getAccessToken();
+
+    const response = await fetch(`${IGDB_BASE_URL}/games`, {
+        method: "POST", 
+        headers: {"Client-ID": process.env.IGDB_CLIENT_ID,  "Authorization": `Bearer ${token}`, "Content-Type": "text/plain",},
+        body: `
+            fields
+                name,
+                cover.url,
+                screenshots.url;
+            where id = (${ids.join(",")});
+            limit ${ids.length};
+        `,
+    });
+
+    if (!response.ok) {
+        throw new Error("Failed to retrieve game from IGDB");
+    }
+
+    const games = await response.json();
+    return games || [];
+
+}
+
+module.exports = { searchGames, getGamesByID, fetchGamesByIds };

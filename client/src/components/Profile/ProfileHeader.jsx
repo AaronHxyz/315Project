@@ -4,7 +4,7 @@ import { useNavigate } from "react-router-dom";
 import ProfileStats from "./ProfileStats";
 import "./ProfileHeader.css";
 
-function ProfileHeader({ username, email, gamesPlayed, reviews, currentlyPlaying, completed}) {
+function ProfileHeader({ username, email, gamesPlayed, reviews, currentlyPlaying, completed, isUser}) {
 
     const navigate = useNavigate();
 
@@ -23,13 +23,14 @@ function ProfileHeader({ username, email, gamesPlayed, reviews, currentlyPlaying
                         <h1>{username}</h1>
                         <p>{email}</p>
                     </div>
-
+                    {isUser && (
                     <button
                         className="edit-profile-button"
                         onClick={() => navigate("/edit-profile")}
                     >
                         Edit Profile
                     </button>
+                    )}
 
                 </div>
 
