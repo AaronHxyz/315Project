@@ -201,7 +201,7 @@ app.get("/api/users/:handle/games", async (req, res) => {
         const games = await fetchGamesByIds(gameIds.map(g => g.game_id));
         const gamesWithSaveType = games.map((game) => {
             const saveType = gameIds.find((g) => g.game_id === game.id)?.save_type || null;
-            return { title: game.name, id: game.id, cover: game.cover.url, save_type: saveType };
+            return { title: game.name, id: game.id, cover: game.cover.url.replace("t_thumb", "t_cover_big"), save_type: saveType };
         });
         res.json(gamesWithSaveType);
     } catch (error) {
