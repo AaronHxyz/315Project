@@ -1,14 +1,17 @@
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useState, useEffect } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { call, callRaw } from "../api";
+import { fetchSavedGameUser } from "../api";
+import { GameGrid } from "../components/GameCard/GameGrid";
 
 import "../components/Profile/ProfileHeader.css";
 import "./EditProfile.css";
-import { useEffect } from "react";
-import { call, callRaw } from "../api";
+
 import ProfilePicture from "../components/Profile/pfp";
 
 function EditProfile({ user, setUser }) {
     const navigate = useNavigate();
+
 
     useEffect(() => {
         if (!user) {
@@ -26,6 +29,20 @@ function EditProfile({ user, setUser }) {
     });
     const [avatarFile, setAvatarFile] = useState(null);
     const [changedText, setChangedText] = useState(false);
+    const [savedGames, setSavedGames] = useState([]);
+
+    useEffect(() => {
+        async function fetchGames() {
+            try {
+                const games = await fetchSavedGameUser(user.username);
+                setSavedGames(games || []);
+            } catch (error) {
+                console.error("Error fetching saved games:", error);
+            }
+        }
+
+        fetchGames();
+    }, [user.username]);
 
     return (
         <div className="edit-profile-page">
@@ -102,6 +119,55 @@ function EditProfile({ user, setUser }) {
                     </button>
                 </form>
                 <p className="text-danger"></p>
+
+                <div className="edit-profile-games">
+                    <div className="profile-game-section">
+                        <div className="home-head">
+                            <h2>Favorites</h2>
+                            <Link to="/browse" className="btn btn-primary btn-sm">
+                                Add Game
+                            </Link>
+                        </div>
+
+                        <GameGrid
+                            games={savedGames.filter(game => game.save_type === 'favorite')}
+                            title=""
+                            hasLimit={false}
+                        />
+                    </div>
+
+                    <div className="profile-game-section">
+                        <div className="home-head">
+                            <h2>Currently Playing</h2>
+                            <Link to="/browse" className="btn btn-primary btn-sm">
+                                Add Game
+                            </Link>
+                        </div>
+
+                        <GameGrid
+                            games={savedGames.filter(game => game.save_type === 'currently_playing')}
+                            title=""
+                            hasLimit={false}
+                        />
+                    </div>
+
+                    <div className="profile-game-section">
+                        <div className="home-head">
+                            <h2>Wishlist</h2>
+                            <Link to="/browse" className="btn btn-primary btn-sm">
+                                Add Game
+                            </Link>
+                        </div>
+
+                        <GameGrid
+                            games={savedGames.filter(game => game.save_type === 'wishlisted')}
+                            title=""
+                            hasLimit={false}
+                        />
+                    </div>
+
+                </div>
+
             </div>
         </div>
     );
