@@ -62,6 +62,16 @@ export async function getIGDBgame(id) {
     return await response.json();
 }
 
+export async function getFeaturedGames(filter){
+    const response = await fetch(`${API_BASE_URL}/v1/games/featured/${filter}`);
+
+    if (!response.ok) {
+        throw new Error("Failed to search for games");
+    }
+    
+    return await response.json();    
+}
+
 export async function getMe(){
     const response = await fetch(`${API_BASE_URL}/me`, {
         method: "GET",

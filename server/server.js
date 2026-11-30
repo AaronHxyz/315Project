@@ -4,7 +4,7 @@ const session = require("express-session");
 const cors = require("cors");
 const { getOne, run } = require("./postgres");
 const bcrypt = require("bcrypt");
-const { searchGames, getGamesByID } = require("./igdb");
+const { searchGames, getGamesByID, getFeaturedGames } = require("./igdb");
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -162,6 +162,27 @@ app.get("/api/igdb/games/:id", async (req, res) => {
     } catch (error) {
         console.error("IGDB game details error:", error);
         res.status(500).json({ message: "Failed to retrieve game details" });
+    }
+});
+
+app.get("/api/v1/games/featured/:filter", async (req, res) => {
+    try {
+        const filter = req.params.filter;
+
+        if (filter != "new" && filter != "trending") {
+            return res.status(400).json({message: "Invalid featured games filter"});
+        }
+
+        const games = await getFeaturedGames(filter);
+
+        res.json(games);
+
+    } catch (error) {
+        console.error("Featured games error:", error);
+
+        res.status(500).json({
+            message: "Failed to retrieve featured games"
+        });
     }
 });
 
