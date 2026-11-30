@@ -60,7 +60,7 @@ function Profile({ loggedInUser }) {
                 gamesPlayed={user.gamesPlayed}
                 reviews={user.reviews}
                 currentlyPlaying={user.currentlyPlaying}
-                completed={user.completed}
+                favorites={user.favorites}
                 has_avatar={user.has_avatar}
                 isUser={loggedInUser && loggedInUser.username === user.username}
             />
@@ -69,9 +69,6 @@ function Profile({ loggedInUser }) {
             <div className="profile-game-section">
                 <div className="home-head">
                     <h2>Favorites</h2>
-                    { loggedInUser && loggedInUser.username === user.username && (
-                        <Link to="/browse" className="btn btn-primary btn-sm">Add Game</Link>
-                    )}
                 </div>
                 <GameGrid
                     games={[...savedGames.filter(game => game.save_type === 'favorite')]}
@@ -83,9 +80,6 @@ function Profile({ loggedInUser }) {
             <div className="profile-game-section">
                 <div className="home-head">
                     <h2>Currently Playing</h2>
-                    { loggedInUser && loggedInUser.username === user.username && (
-                        <Link to="/browse" className="btn btn-primary btn-sm">Add Game</Link>
-                    )}
                 </div>
                 <GameGrid
                     games={[...savedGames.filter(game => game.save_type === 'currently_playing')]}
@@ -97,9 +91,6 @@ function Profile({ loggedInUser }) {
             <div className="profile-game-section">
                 <div className="home-head">
                     <h2>Wishlist</h2>
-                    { loggedInUser && loggedInUser.username === user.username && (
-                        <Link to="/browse" className="btn btn-primary btn-sm">Add Game</Link>
-                    )}
                 </div>
                 <GameGrid
                     games={[...savedGames.filter(game => game.save_type === 'wishlisted')]}

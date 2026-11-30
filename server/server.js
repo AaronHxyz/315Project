@@ -201,7 +201,9 @@ app.get("/api/users/:handle", async (req, res) => {
         if (!isValidUsername(handle)) {
             return res.status(400).json({ message: "Invalid username" });
         }
-        const user = await getOne("SELECT id,username,role,created_at,avatar is not NULL as has_avatar FROM users WHERE username = $1", [handle]);
+                const user = await getOne(`
+            SELECT
+                u.id, u.username, u.role, u.created_at, u.avatar IS NOT NULL AS has_avatar, ( SELECT COUNT(*)::int FROM public."GameComments" c WHERE c.user_id = u.id ) AS reviews, ( SELECT COUNT(*)::int FROM public."SavedGames" sg WHERE sg.user_id = u.id AND sg.save_type = 'currently_playing') AS "currentlyPlaying", ( SELECT COUNT(*)::int FROM public."SavedGames" sg WHERE sg.user_id = u.id AND sg.save_type = 'favorite') AS favorites users u WHERE u.username = $1`, [handle]);
         if (!user) {
             return res.status(404).json({ message: "User not found" });
         }
@@ -481,4 +483,4 @@ app.delete("/api/games/:gameId/comments/:commentId", requireLogin, async (req, r
 
 app.listen(PORT, () => {
     console.log(`Server running at http://localhost:${PORT}`);
-}); 
+});

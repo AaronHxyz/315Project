@@ -57,56 +57,57 @@ export function SaveGame({ shown, gameId, userName }) {
                 <p>Loading saved game state...</p>
             ) : (
                 <>
-                <div>
-                    <input
-                        type="checkbox"
-                        id="wishlisted"
-                        checked={savedState.wishlisted}
-                        onChange={(event) => {
-                            const isSaved = event.target.checked;
-                            setSavedState((currentState) => ({
-                                ...currentState,
-                                wishlisted: isSaved,
-                            }));
-                            handleSaveGame('wishlisted', isSaved);
-                        }}
-                    />
-                    <label htmlFor="wishlisted">Wishlisted</label>
-                </div>
-                <div>
+                    {/* Favorite */}
+                    <div>
+                        <input
+                            type="checkbox"
+                            id="favorite"
+                            checked={savedState.favorite}
+                            onChange={(event) => {
+                                const isSaved = event.target.checked;
+                                setSavedState((currentState) => ({
+                                    ...currentState,
+                                    favorite: isSaved,
+                                }));
+                                handleSaveGame('favorite', isSaved);
+                            }}
+                        />
+                        <label htmlFor="favorite">Favorite</label>
+                    </div>
 
-                    <input
-                        type="checkbox"
-                        id="currently_playing"
-                        checked={savedState.currently_playing}
-                        onChange={(event) => {
-                            const isSaved = event.target.checked;
-                            setSavedState((currentState) => ({
-                                ...currentState,
-                                currently_playing: isSaved,
-                            }));
-                            handleSaveGame('currently_playing', isSaved);
-                        }}
-                    />
-                    <label htmlFor="currently_playing">Currently Playing</label>
-                </div>
-                <div>
+                    <div>
+                        <input
+                            type="checkbox"
+                            id="currently_playing"
+                            checked={savedState.currently_playing}
+                            onChange={(event) => {
+                                const isSaved = event.target.checked;
+                                setSavedState((currentState) => ({
+                                    ...currentState,
+                                    currently_playing: isSaved,
+                                }));
+                                handleSaveGame('currently_playing', isSaved);
+                            }}
+                        />
+                        <label htmlFor="currently_playing">Currently Playing</label>
+                    </div>
 
-                    <input
-                        type="checkbox"
-                        id="favorite"
-                        checked={savedState.favorite}
-                        onChange={(event) => {
-                            const isSaved = event.target.checked;
-                            setSavedState((currentState) => ({
-                                ...currentState,
-                                favorite: isSaved,
-                            }));
-                            handleSaveGame('favorite', isSaved);
-                        }}
-                    />
-                    <label htmlFor="favorite">Favorite</label>
-                </div>
+                    <div>
+                        <input
+                            type="checkbox"
+                            id="wishlisted"
+                            checked={savedState.wishlisted}
+                            onChange={(event) => {
+                                const isSaved = event.target.checked;
+                                setSavedState((currentState) => ({
+                                    ...currentState,
+                                    wishlisted: isSaved,
+                                }));
+                                handleSaveGame('wishlisted', isSaved);
+                            }}
+                        />
+                        <label htmlFor="wishlisted">Wishlist</label>
+                    </div>
                 </>
             )}
         </div>
