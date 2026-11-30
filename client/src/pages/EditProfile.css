@@ -98,3 +98,17 @@
     font-size: 14px;
     margin-top: 10px;
 }
+
+.edit-profile-games {
+    width: 80%;
+    margin: 40px auto 0;
+}
+
+.edit-profile-games .profile-game-section {
+    width: 100%;
+    margin: 40px auto 0;
+}
+
+.edit-profile-games .game-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
