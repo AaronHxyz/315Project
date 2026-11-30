@@ -203,7 +203,7 @@ app.get("/api/users/:handle", async (req, res) => {
         }
                 const user = await getOne(`
             SELECT
-                u.id, u.username, u.role, u.created_at, u.avatar IS NOT NULL AS has_avatar, ( SELECT COUNT(*)::int FROM public."GameComments" c WHERE c.user_id = u.id ) AS reviews, ( SELECT COUNT(*)::int FROM public."SavedGames" sg WHERE sg.user_id = u.id AND sg.save_type = 'currently_playing') AS "currentlyPlaying", ( SELECT COUNT(*)::int FROM public."SavedGames" sg WHERE sg.user_id = u.id AND sg.save_type = 'favorite') AS favorites users u WHERE u.username = $1`, [handle]);
+                u.id, u.username, u.role, u.created_at, u.avatar IS NOT NULL AS has_avatar, ( SELECT COUNT(*)::int FROM public."GameComments" c WHERE c.user_id = u.id ) AS reviews, ( SELECT COUNT(*)::int FROM public."SavedGames" sg WHERE sg.user_id = u.id AND sg.save_type = 'currently_playing') AS "currentlyPlaying", ( SELECT COUNT(*)::int FROM public."SavedGames" sg WHERE sg.user_id = u.id AND sg.save_type = 'favorite') AS favorites FROM users u WHERE u.username = $1`, [handle]);
         if (!user) {
             return res.status(404).json({ message: "User not found" });
         }
