@@ -5,6 +5,7 @@ const cors = require("cors");
 const { getOne, run, get } = require("./postgres");
 const bcrypt = require("bcrypt");
 const { searchGames, getGamesByID, fetchGamesByIds } = require("./igdb");
+const sharp = require('sharp');
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -95,7 +96,7 @@ app.post("/api/login", async (req, res) => {
         if (!user) {
             return res.status(401).json({ message: "Invalid username or password" });
         }
-        const {id, password_hash, role, created_at} = user;
+        const {id, password_hash, role, created_at, email} = user;
         const passwordMatches = await bcrypt.compare(password, password_hash);
         if (!passwordMatches) {
             return res.status(401).json({ message: "Invalid username or password" });
@@ -105,6 +106,7 @@ app.post("/api/login", async (req, res) => {
             username: username,
             role: role,
             created_at: created_at,
+            email: email
         }
         res.status(204).send();
     } catch (error) {
@@ -177,13 +179,31 @@ app.get("/api/users/:handle", async (req, res) => {
         if (!isValidUsername(handle)) {
             return res.status(400).json({ message: "Invalid username" });
         }
-        const user = await getOne("SELECT id,username,role,created_at FROM users WHERE username = $1", [handle]);
+        const user = await getOne("SELECT id,username,role,created_at,avatar is not NULL as has_avatar FROM users WHERE username = $1", [handle]);
         if (!user) {
             return res.status(404).json({ message: "User not found" });
         }
         res.json(user);
     } catch (error) {
         console.error("Error fetching user data:", error);
+        res.status(500).json({ message: "Internal server error" });
+    }
+});
+
+app.get("/api/users/:handle/avatar.webp", async (req, res) => {
+    try {
+        const handle = req.params.handle;
+        if (!isValidUsername(handle)) {
+            return res.status(400).json({ message: "Invalid username" });
+        }
+        const user = await getOne("SELECT avatar FROM users WHERE username = $1", [handle]);
+        if (!user || !user.avatar) {
+            return res.status(400).json({ message: "User has no avatar" });
+        }
+        res.setHeader("Content-Type", "image/webp");
+        res.send(user.avatar);
+    } catch (error) {
+        console.error("Error fetching user avatar:", error);
         res.status(500).json({ message: "Internal server error" });
     }
 });
@@ -257,6 +277,87 @@ app.delete("/api/users/@me/games/:saveType/:gameId", requireLogin, async (req, r
     }
 });
 
+// ==========================================
+// 2b. Update current user profile
+// ==========================================
+
+app.patch("/api/users/@me", requireLogin, async (req, res) => {
+    try {
+        const { email, username, password} = req.body;
+        if (email && !isValidEmail(email)) {
+            return res.status(400).json({ message: "Invalid email" });
+        }
+        if (username && !isValidUsername(username)) {
+            return res.status(400).json({ message: "Invalid username" });
+        }
+        if (password && !isValidPassword(password)) {
+            return res.status(400).json({ message: "Invalid password" });
+        }
+
+        const updates = [];
+        const values = [];
+        let index = 1;
+        if (email) {
+            updates.push(`email = $${index++}`);
+            values.push(email);
+        }
+        if (username) {
+            updates.push(`username = $${index++}`);
+            values.push(username);
+            const existingUser = await getOne("SELECT * FROM users WHERE username = $1 AND id != $2", [username, req.session.user.id]);
+            if (existingUser) {
+                return res.status(409).json({ message: "Username already exists" });
+            }
+        }
+        if (password) {
+            const passwordHash = await bcrypt.hash(password, 10);
+            updates.push(`password_hash = $${index++}`);
+            values.push(passwordHash);
+        }
+
+        if (updates.length === 0) {
+            return res.status(400).json({ message: "No valid fields to update" });
+        }
+        const updateQuery = `UPDATE users SET ${updates.join(", ")} WHERE id = $${index} RETURNING id, username, role, created_at, email`;
+        values.push(req.session.user.id);
+        const updatedUser = await getOne(updateQuery, values);
+        if (!updatedUser) {
+            return res.status(404).json({ message: "User not found" });
+        }
+
+        if (email) req.session.user.email = email;
+        if (username) req.session.user.username = username;
+        res.json(updatedUser);
+    }
+    catch (error) {
+        console.error("Error updating user profile:", error);
+        res.status(500).json({ message: "Internal server error" });
+    }
+});
+
+app.put("/api/users/@me/avatar", requireLogin, express.raw({ type: 'image/*', limit: '10mb' }), async (req, res) => {
+    try {
+        // Ensure bytes were received
+        if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
+            return res.status(400).json({ error: 'No image bytes provided' });
+        }
+
+        // Resize the image to 256x256 using sharp
+        const webpBuffer = await sharp(req.body)
+            .resize(256, 256)
+            .webp({ quality: 80 })
+            .toBuffer();
+
+        const updateCount = await run("UPDATE users SET avatar = $1 WHERE id = $2", [webpBuffer, req.session.user.id]);
+        if (updateCount === 0) {
+            return res.status(404).json({ message: "User not found" });
+        }
+        res.status(204).send();
+    } catch (error) {
+        console.error("Error updating user avatar:", error);
+        res.status(500).json({ message: "Internal server error" });
+    }
+});
 
 // ==========================================
 // 3. Game comments/revies
@@ -275,7 +376,8 @@ app.get("/api/games/:gameId/comments", async (req, res) => {
                 c.created_at,
                 c.modified_at,
                 c.game_id,
-                u.username
+                u.username,
+                u.avatar is not NULL as has_avatar
             FROM public."GameComments" c
             JOIN public."users" u ON c.user_id = u.id
             WHERE c.game_id = $1

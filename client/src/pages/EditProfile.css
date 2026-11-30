@@ -10,6 +10,34 @@
 .edit-profile-title {
     margin: 0 0 30px 10%;
 }
+.container-edit{
+    margin: 0 0 0 10%
+}
+
+.edit-profile-form {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 20px;
+    width: 80%;
+    margin: 0 auto;
+}
+.edit-profile-form label {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    width: 100%;
+    font-size: 18px;
+}
+.edit-profile-form input {
+    width: 100%;
+    padding: 8px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    box-sizing: border-box;
+    font-size: 16px;
+}
 
 /* Profile picture upload area */
 .edit-profile-picture {
@@ -64,4 +92,9 @@
 
 .save-profile-button:hover {
     background-color: #1e5fa8;
+}
+.text-danger {
+    color: red;
+    font-size: 14px;
+    margin-top: 10px;
 }

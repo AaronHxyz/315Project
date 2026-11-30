@@ -1,7 +1,7 @@
 // an individual user comment with username, comment text, and like/dislike buttons
 import "./UserComment.css";
 import { useNavigate } from "react-router-dom";
-import { usernameToProfileColor } from "../../utils";
+import ProfilePicture from "../Profile/pfp";
 import { call } from "../../api";
 
 
@@ -39,9 +39,7 @@ function Comment({ comment, isAuthor }) {
     return (
         <div className="comment" id={`comment-id-${comment.id}`}>
             <div className="comment-content">
-                <div className="author-pfp" style={{ backgroundColor: usernameToProfileColor(comment.username) }}>
-                    {comment.username.charAt(0).toUpperCase()}
-                </div>
+                <ProfilePicture user={{ username: comment.username, has_avatar: comment.has_avatar }} className="author-pfp" />
                 <div className="comment-body">
                     <p className="author-name" onClick={()=>navigate('/profile/'+comment.username)}>{comment.username}</p>
                     <p className="posted-date">{new Date(comment.created_at).toLocaleDateString()}</p>

@@ -1,4 +1,4 @@
-const API_BASE_URL = "http://localhost:3001/api";
+export const API_BASE_URL = "http://localhost:3001/api";
 
 export async function login(username, password) {
     const response = await fetch(`${API_BASE_URL}/login`, {
@@ -131,4 +131,12 @@ export async function call(endpoint, method = "GET", body = null) {
         return null; // No content to return
     }
     return await response.json();
+}
+export async function callRaw(endpoint, options){
+    const response = await fetch(`${API_BASE_URL}${endpoint}`, options);
+    if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.message || "Request failed");
+    }
+    return response;
 }
