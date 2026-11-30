@@ -29,19 +29,6 @@ function GameDetails({loggedInUser}) {
     const [screenshotPreviews, setScreenshotPreviews] = useState([]);
     const [showSaveGame, setShowSaveGame] = useState(false);
 
-    const comments = [
-        {
-            id: 1,
-            username: "User1",
-            text: "This is one of my favourite games!"
-        },
-        {
-            id: 2,
-            username: "User2",
-            text: "I love the freedom this game gives you."
-        }
-    ];
-
     useEffect(() => {
         let active = true;
 

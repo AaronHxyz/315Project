@@ -1,27 +1,27 @@
 // shows a users profile stat (games played, reviews, currently playing, and completed games)
 import "./ProfileStats.css";
 
-function ProfileStats({ gamesPlayed, reviews, currentlyPlaying, completed }) {
+function ProfileStats({ gamesPlayed, reviews, currentlyPlaying, favorites }) {
     return (
         <div className="profile-stats">
             <div>
-                <strong>{gamesPlayed}</strong>
+                <strong>{reviews ?? 0}</strong>
                 <span>Games Played</span>
             </div>
 
             <div>
-                <strong>{reviews}</strong>
+                <strong>{reviews ?? 0}</strong>
                 <span>Reviews</span>
             </div>
 
             <div>
-                <strong>{currentlyPlaying}</strong>
+                <strong>{currentlyPlaying ?? 0}</strong>
                 <span>Currently Playing</span>
             </div>
 
             <div>
-                <strong>{completed}</strong>
-                <span>Completed</span>
+                <strong>{favorites ?? 0}</strong>
+                <span>favorites</span>
             </div>
         </div>
     );

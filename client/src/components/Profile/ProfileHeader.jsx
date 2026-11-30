@@ -5,7 +5,7 @@ import ProfilePicture from "./pfp";
 import ProfileStats from "./ProfileStats";
 import "./ProfileHeader.css";
 
-function ProfileHeader({ username, email, gamesPlayed, reviews, currentlyPlaying, completed, isUser, has_avatar }) {
+function ProfileHeader({ username, email, gamesPlayed, reviews, currentlyPlaying, favorites, isUser, has_avatar }) {
 
     const navigate = useNavigate();
 
@@ -33,7 +33,7 @@ function ProfileHeader({ username, email, gamesPlayed, reviews, currentlyPlaying
 
                 </div>
 
-                <ProfileStats gamesPlayed={gamesPlayed} reviews={reviews} currentlyPlaying={currentlyPlaying} completed={completed} />
+                <ProfileStats gamesPlayed={gamesPlayed} reviews={reviews} currentlyPlaying={currentlyPlaying} favorites={favorites} />
 
             </div>
         </div>

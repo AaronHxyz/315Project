@@ -4,7 +4,8 @@ const session = require("express-session");
 const cors = require("cors");
 const { getOne, run, get } = require("./postgres");
 const bcrypt = require("bcrypt");
-const { searchGames, getGamesByID, fetchGamesByIds } = require("./igdb");
+
+const { searchGames, getGamesByID,  getFeaturedGames, fetchGamesByIds } = require("./igdb");
 const sharp = require('sharp');
 
 const app = express();
@@ -167,6 +168,27 @@ app.get("/api/igdb/games/:id", async (req, res) => {
     }
 });
 
+app.get("/api/v1/games/featured/:filter", async (req, res) => {
+    try {
+        const filter = req.params.filter;
+
+        if (filter != "new" && filter != "trending") {
+            return res.status(400).json({message: "Invalid featured games filter"});
+        }
+
+        const games = await getFeaturedGames(filter);
+
+        res.json(games);
+
+    } catch (error) {
+        console.error("Featured games error:", error);
+
+        res.status(500).json({
+            message: "Failed to retrieve featured games"
+        });
+    }
+});
+
 
 // ==========================================
 // 2. User and Saved Games Routes
@@ -179,7 +201,9 @@ app.get("/api/users/:handle", async (req, res) => {
         if (!isValidUsername(handle)) {
             return res.status(400).json({ message: "Invalid username" });
         }
-        const user = await getOne("SELECT id,username,role,created_at,avatar is not NULL as has_avatar FROM users WHERE username = $1", [handle]);
+                const user = await getOne(`
+            SELECT
+                u.id, u.username, u.role, u.created_at, u.avatar IS NOT NULL AS has_avatar, ( SELECT COUNT(*)::int FROM public."GameComments" c WHERE c.user_id = u.id ) AS reviews, ( SELECT COUNT(*)::int FROM public."SavedGames" sg WHERE sg.user_id = u.id AND sg.save_type = 'currently_playing') AS "currentlyPlaying", ( SELECT COUNT(*)::int FROM public."SavedGames" sg WHERE sg.user_id = u.id AND sg.save_type = 'favorite') AS favorites users u WHERE u.username = $1`, [handle]);
         if (!user) {
             return res.status(404).json({ message: "User not found" });
         }
@@ -457,7 +481,6 @@ app.delete("/api/games/:gameId/comments/:commentId", requireLogin, async (req, r
     }
 });
 
-
 app.listen(PORT, () => {
     console.log(`Server running at http://localhost:${PORT}`);
-}); 
+});

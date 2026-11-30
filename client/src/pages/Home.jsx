@@ -1,42 +1,37 @@
 import "/src/assets/css/index.css";
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Link } from "react-router-dom";
 import { GameGrid } from "/src/components/GameCard/GameGrid";
+import { getFeaturedGames } from "../api";
 
 
-export default function HomePage(params){
-    const [games] = useState([
-        {
-            id: 1,
-            title: "Zelda",
-            cover: "/dev/gameCovers/zelda.webp"
-        },
-        {
-            id: 2,
-            title: "Valheim",
-            cover: "/dev/gameCovers/valheim.webp"
-        },
-        {
-            id: 3,
-            title: "Rob Run",
-            cover: "/dev/gameCovers/rob_run.webp"
-        },
-        {
-            id: 4,
-            title: "Enshrouded",
-            cover: "/dev/gameCovers/enshrouded.webp"
-        },
-        {
-            id: 5,
-            title: "Phantom Blade",
-            cover: "/dev/gameCovers/phantomBlade.webp"
-        },
-        {
-            id: 6,
-            title: "Call of Duty",
-            cover: "/dev/gameCovers/callOfDuty.webp"
+export default function HomePage(){
+    const [newGames, setNewGames] = useState([]);
+    const [trendingGames, setTrendingGames] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState([]);
+
+    useEffect(() => {
+        async function fetchGames() {
+            try {
+                setLoading(true);
+                setError("");
+
+                const [newResults, trendingResults] = await Promise.all([getFeaturedGames("new"), getFeaturedGames("trending")]);
+
+                setNewGames(newResults);
+                setTrendingGames(trendingResults);
+
+            } catch (error){
+                console.error("Error loading home page games:", error);
+                setError("Unable to load games.");
+            } finally {
+                setLoading(false);
+            }
         }
-    ]);
+
+        fetchGames();
+    }, []);
 
     return (
 
@@ -47,12 +42,21 @@ export default function HomePage(params){
                 <Link to="/add-game" className="btn btn-primary btn-sm">Add Game</Link>
             </div>
 
-            <GameGrid games={games} title="NEW GAMES" filter='new' />
+            {loading && <p>Loading games...</p>}
 
-            <GameGrid games={games} title="TRENDING GAMES" filter='trending' />
-        
+            {error && <p>{error}</p>}
+
+            {!loading && !error && (
+                <>
+
+                    <GameGrid games={trendingGames} title="MOST POPULAR" filter="trending"/>
+
+                    <GameGrid games={newGames} title="NEW GAMES" filter="new"/>
+                    
+                </>
+            )}
 
         </div>
-    )
+    );
 }
 
