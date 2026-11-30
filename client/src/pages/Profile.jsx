@@ -61,6 +61,7 @@ function Profile({ loggedInUser }) {
                 reviews={user.reviews}
                 currentlyPlaying={user.currentlyPlaying}
                 completed={user.completed}
+                has_avatar={user.has_avatar}
                 isUser={loggedInUser && loggedInUser.username === user.username}
             />
 

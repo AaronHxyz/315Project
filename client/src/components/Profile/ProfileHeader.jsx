@@ -1,20 +1,18 @@
 // shows a users profile info things like pfp, username, email, and edit profile button
 import { useNavigate } from "react-router-dom";
-import { usernameToProfileColor } from "../../utils";
+import ProfilePicture from "./pfp";
 
 import ProfileStats from "./ProfileStats";
 import "./ProfileHeader.css";
 
-function ProfileHeader({ username, email, gamesPlayed, reviews, currentlyPlaying, completed, isUser}) {
+function ProfileHeader({ username, email, gamesPlayed, reviews, currentlyPlaying, completed, isUser, has_avatar }) {
 
     const navigate = useNavigate();
 
     return (
         <div className="profile-header">
 
-            <div className="profile-picture" style={{ backgroundColor: usernameToProfileColor(username) }}>
-                {username.charAt(0).toUpperCase()}
-            </div>
+            <ProfilePicture user={{ username, has_avatar }} className="profile-picture" />
 
             <div className="profile-details">
 
