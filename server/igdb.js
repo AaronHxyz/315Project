@@ -73,4 +73,58 @@ async function getGamesByID(id) {
 
 }
 
-module.exports = { searchGames, getGamesByID };
+async function getFeaturedGames(filter) {
+    const token = await getAccessToken();
+
+    const now = Math.floor(Date.now() / 1000);
+    const year = now - (365 * 24 * 60 * 60);
+
+    let conditions = `cover != null & first_release_date != null & first_release_date < ${now}`;
+
+    let sort;
+
+    if (filter === "new") {
+        conditions += ` & first_release_date > ${year}`;
+        sort = "first_release_date desc";
+    } else if (filter === "trending") {
+        conditions += ` & total_rating_count >= 50`;
+        sort = "total_rating_count desc";
+    } else {
+        throw new Error("Invalid featured games filter");
+    }
+
+    const query = `fields name, first_release_date, cover.url, genres.name, rating, rating_count, total_rating, total_rating_count; where ${conditions}; sort ${sort}; limit 10;`;
+
+    const response = await fetch(`${IGDB_BASE_URL}/games`, {
+        method: "POST",
+        headers: {
+            "Client-ID": process.env.IGDB_CLIENT_ID,
+            "Authorization": `Bearer ${token}`,
+            "Content-Type": "text/plain",
+        },
+        body: query,
+    });
+
+    if (!response.ok) {
+        throw new Error("Failed to retrieve featured games from IGDB");
+    }
+
+    const games = await response.json();
+
+    return games.map(game => ({
+        id: game.id,
+        title: game.name,
+        cover: game.cover?.url
+            ? `https:${game.cover.url.replace("t_thumb", "t_cover_big")}`
+            : "",
+        publishedAt: game.first_release_date || 0,
+        genres: game.genres?.map(genre => genre.name) || [],
+        rating: game.rating || null,
+        ratingCount: game.rating_count || 0,
+        totalRating: game.total_rating || null,
+        totalRatingCount: game.total_rating_count || 0,
+    }));
+        
+}
+
+module.exports = { searchGames, getGamesByID, getFeaturedGames };

@@ -7,7 +7,7 @@ import { Link } from "react-router-dom";
 
 
 export function GameGrid({ games, title = null, hasLimit = true, filter="", flags=0 }) {
-    const [limit] = useState(hasLimit ? 5 : games.length);
+    const limit = hasLimit ? 5 : games.length;
     return (
         <div className="game-grid-container">
             <div className="game-grid-title">
