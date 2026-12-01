@@ -5,7 +5,7 @@ const cors = require("cors");
 const { getOne, run, get } = require("./postgres");
 const bcrypt = require("bcrypt");
 
-const { searchGames, getGamesByID,  getFeaturedGames, fetchGamesByIds } = require("./igdb");
+const { searchGames, getGamesByID,  getFeaturedGames, fetchGamesByIds, getBrowseGames } = require("./igdb");
 const sharp = require('sharp');
 
 const app = express();
@@ -298,6 +298,16 @@ app.delete("/api/users/@me/games/:saveType/:gameId", requireLogin, async (req, r
     catch (error) {
         console.error("Error deleting saved game:", error);
         res.status(500).json({ message: "Internal server error" });
+    }
+});
+
+app.get("/api/v1/games/browse", async (req, res) => {
+    try {
+        const games = await getBrowseGames();
+        res.json(games);
+    } catch (error) {
+        console.error("Error fetching Browse games:", error);
+        res.status(500).json({ message: "Failed to fetch games" });
     }
 });
 

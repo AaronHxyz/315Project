@@ -24,7 +24,10 @@ export function GameCardList({ game }){
                 <img src={game.cover} alt={game.title} title="Game cover image from IGDB"/>
             </div>
             <div className="game-list-details">
-                <h3>{game.title}</h3>                
+                <h3>{game.title}</h3>  
+                <div className="game-card-rating">
+                    {game.totalRating != null ? ( <> <strong>{game.totalRating.toFixed(1)} / 100</strong> <span>{(game.totalRatingCount ?? 0).toLocaleString()} ratings</span> </>) : (<span>No ratings yet</span>)}
+                </div>              
                 <GameInfo genres={game.genres} platforms={game.platforms} description={game.description} />
             </div>
         </div>

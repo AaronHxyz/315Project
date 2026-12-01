@@ -1,137 +1,106 @@
 import "/src/assets/css/index.css";
-import { useState, useEffect } from 'react'
+import { useState, useEffect } from 'react';
 import { GameGrid } from "/src/components/GameCard/GameGrid";
 import { useSearchParams } from 'react-router-dom';
+import { getBrowseGames } from "../api";
 
 // FLAGS: BITMAP OF BOOL FLAGS
 //  0: no flags set
 //  1<<0: new
 //  1<<1: trending
 
-export default function BrowseGames(){
-    const [games] = useState([
-        {
-            id: 1,
-            title: "Zelda",
-            cover: "/dev/gameCovers/zelda.webp",
-            publishedAt: 1510876800,
-            flags: 2
-        },
-        {
-            id: 2,
-            title: "Valheim",
-            cover: "/dev/gameCovers/valheim.webp",
-            publishedAt: 1613088000,
-            flags: 0
-        },
-        {
-            id: 3,
-            title: "Rob Run",
-            cover: "/dev/gameCovers/rob_run.webp",
-            publishedAt: 1683504000,
-            flags: 1
-        },
-        {
-            id: 4,
-            title: "Enshrouded",
-            cover: "/dev/gameCovers/enshrouded.webp",
-            publishedAt: 1705968000,
-            flags: 3
-        },
-        {
-            id: 5,
-            title: "Phantom Blade",
-            cover: "/dev/gameCovers/phantomBlade.webp",
-            publishedAt: 1707177600,
-            flags: 1
-        },
-        {
-            id: 6,
-            title: "Call of Duty",
-            cover: "/dev/gameCovers/callOfDuty.webp",
-            publishedAt: 1099872000,
-            flags: 2
-        },
-        {
-            id: 7,
-            title: "Nomad Drive",
-            cover: "/dev/gameCovers/NomadDrive.webp",
-            publishedAt: 1672531200,
-            flags: 0
-        },
-        {
-            id: 8,
-            title: "TCG Card Shop",
-            cover: "/dev/gameCovers/TcgCardShop.webp",
-            publishedAt: 1636416000,
-            flags: 3
-        },
-        {
-            id: 9,
-            title: "War Dogs",
-            cover: "/dev/gameCovers/WarDogs.webp",
-            publishedAt: 1654041600,
-            flags: 2
-        },
-        {
-            id: 10,
-            title: "Wolverine",
-            cover: "/dev/gameCovers/Wolverine.webp",
-            publishedAt: 1741737600,
-            flags: 3
-        },
-        {
-            id: 11,
-            title: "Control Resonant",
-            cover: "/dev/gameCovers/ControlResonant.webp",
-            publishedAt: 1724976000,
-            flags: 0
-        },
-        {
-            id: 12,
-            title: "Dawn Walker",
-            cover: "/dev/gameCovers/DawnWalker.webp",
-            publishedAt: 1742947200,
-            flags: 1
-        },
-    ]);
+export default function BrowseGames() {
 
-    function filterToFlags(filter){
-        // Translate comma seperated filters in bitmap flags
+    const [searchParams, setSearchParams] = useSearchParams();
+
+    const [games, setGames] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
+
+    // Read the initial filter and sort values from the URL
+    const [filter, setFilter] = useState(
+        filterToFlags(searchParams.get('filter') || '')
+    );
+    const [filterValue, setFilterValue] = useState(
+        searchParams.get('filter') || ''
+    );
+    const [sort, setSort] = useState(
+        searchParams.get('sort') || 'newest'
+    );
+
+    // Fetch games from IGDB when the page loads
+    useEffect(() => {
+        async function loadGames() {
+            try {
+                const data = await getBrowseGames();
+                setGames(data);
+            } catch (error) {
+                console.error("Error loading Browse games:", error);
+                setError("Could not load games.");
+            } finally {
+                setLoading(false);
+            }
+        }
+
+        loadGames();
+    }, []);
+
+    // Translate comma separated filters into bitmap flags
+    function filterToFlags(filter) {
         let flags = 0;
         let filters = new Set(filter.split(','));
-        for (let f of filters){
-            switch(f){
+
+        for (let f of filters) {
+            switch (f) {
                 case 'new':
-                    flags |= 1<<0;
+                    flags |= 1 << 0;
                     break;
                 case 'trending':
-                    flags |= 1<<1;
+                    flags |= 1 << 1;
                     break;
             }
         }
+
         return flags;
     }
-    function updateFilterForm(filter){
+
+    function updateFilterForm(filter) {
         // Update the URL with the new filter
-        let params = new URLSearchParams(window.location.search);
-        params.set('filter', filter);
-        window.history.replaceState({}, '', `${window.location.pathname}?${params}`);
+        const params = new URLSearchParams(searchParams);
+
+        if (filter) {
+            params.set('filter', filter);
+        } else {
+            params.delete('filter');
+        }
+
+        setSearchParams(params);
+
+        setFilterValue(filter);
         setFilter(filterToFlags(filter));
     }
 
-    function updateSortForm(sort){
+    function updateSortForm(sort) {
         // Update the URL with the new sort order
-        let params = new URLSearchParams(window.location.search);
+        const params = new URLSearchParams(searchParams);
+
         params.set('sort', sort);
-        window.history.replaceState({}, '', `${window.location.pathname}?${params}`);
+        setSearchParams(params);
+
         setSort(sort);
     }
 
-    const [searchParams] = useSearchParams();
-    const [filter, setFilter] = useState(filterToFlags(searchParams.get('filter') || ''));
-    const [sort, setSort] = useState(searchParams.get('sort') || 'newest');
+    // Update filter and sort state if the URL changes
+    useEffect(() => {
+        const newFilter = searchParams.get('filter') || '';
+        const newSort = searchParams.get('sort') || 'newest';
 
+        setFilterValue(newFilter);
+        setFilter(filterToFlags(newFilter));
+        setSort(newSort);
+    }, [searchParams]);
+
+    // Sort games based on selected sort option
     const sortedGames = [...games].sort((a, b) => {
         switch (sort) {
             case 'oldest':
@@ -146,21 +115,38 @@ export default function BrowseGames(){
         }
     });
 
-    useEffect(() => {
-        // Update the filter state when the URL changes
-        document.getElementById('serverFilter').value = searchParams.get('filter') || '';
-        document.getElementById('serverSort').value = searchParams.get('sort') || 'newest';
-    }, [searchParams]);
+    if (loading) {
+        return (
+            <div className="container">
+                <p>Loading games...</p>
+            </div>
+        );
+    }
+
+    if (error) {
+        return (
+            <div className="container">
+                <p>{error}</p>
+            </div>
+        );
+    }
 
     return (
-
         <div className="container">
 
             <h1>Browse All Games</h1>
+
             <div className="browse-filters">
+
                 <div className="filter">
                     <p>Filter by:</p>
-                    <select className="browse-filter" id="serverFilter" onChange={(event)=>updateFilterForm(event.target.value)}>
+
+                    <select
+                        className="browse-filter"
+                        id="serverFilter"
+                        value={filterValue}
+                        onChange={(event) => updateFilterForm(event.target.value)}
+                    >
                         <option value="">All</option>
                         <option value="new">New</option>
                         <option value="trending">Trending</option>
@@ -170,18 +156,25 @@ export default function BrowseGames(){
 
                 <div className="filter">
                     <p>Sort by:</p>
-                    <select className="browse-filter" id="serverSort" onChange={(event)=>updateSortForm(event.target.value)}>
+
+                    <select
+                        className="browse-filter"
+                        id="serverSort"
+                        value={sort}
+                        onChange={(event) => updateSortForm(event.target.value)}
+                    >
                         <option value="newest">Newest</option>
                         <option value="oldest">Oldest</option>
                         <option value="az">A-Z</option>
                         <option value="za">Z-A</option>
                     </select>
                 </div>
+
             </div>
 
-            <GameGrid games={sortedGames} hasLimit={false} flags={filter}/>
+            <GameGrid
+                games={sortedGames} hasLimit={false} flags={filter}/>
 
         </div>
-    )
+    );
 }
-
