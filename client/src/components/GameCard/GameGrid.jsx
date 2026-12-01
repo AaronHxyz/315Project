@@ -13,7 +13,8 @@ export function GameGrid({ games, title = null, hasLimit = true, filter="", flag
             <div className="game-grid-title">
                 {title && <h2>{title}</h2>}
                 {games.length > limit && (
-                    <Link to={filter ? `/browse?filter=${filter}` : '/browse'} className="btn-link">View All</Link>
+                    // <Link to={filter ? `/browse?filter=${filter}` : '/browse'} className="btn-link">View All</Link>
+                    <Link to="/browse" className="btn-link">View All</Link>
                 )}
             </div>
             <div className="game-grid">
