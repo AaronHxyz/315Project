@@ -61,7 +61,7 @@ function GameDetails({loggedInUser}) {
                     trailerId: result.videos?.[0]?.video_id || "",
                     genres: result.genres?.map(genre => genre.name) || [],
                     platforms: result.platforms?.map(platform => platform.name) || [],
-                    description: result.summary || "No description available."
+                    description: result.summary || "No description available.",
                 });
 
             } catch (err) {
@@ -85,7 +85,6 @@ function GameDetails({loggedInUser}) {
                     return 
                 }
 
-
                 setGame({
                     id: result.id,
                     title: result.title,
@@ -96,7 +95,10 @@ function GameDetails({loggedInUser}) {
                     trailerId: result.trailer ? result.trailer.split("v=")[1] : "",
                     genres: result.genres || [],
                     platforms: result.platforms || [],
-                    description: result.description || "No description available."
+                    description: result.description || "No description available.",
+                    created_by: result.created_by,
+                    internal_status: result.internal_status,
+                    localGame: true
                 });
             } catch (err) {
                 if (active) {
@@ -141,7 +143,7 @@ function GameDetails({loggedInUser}) {
                 <div className="game-heading-bottom">
                     <p>{game.releaseDate} | {game.developer}</p>
 
-                    {loggedInUser && (
+                    {loggedInUser && !game.localGame && (
                         <div>
                         <button
                             className="edit-game-button"
@@ -154,8 +156,7 @@ function GameDetails({loggedInUser}) {
                         )}
                         </div>
                     )}
-
-                    {loggedInUser && loggedInUser.role === "admin" && (
+                    {loggedInUser && (loggedInUser.role === "admin" || loggedInUser.id == game.created_by) && (
                         <>
                             <button
                                 className="edit-game-button"
@@ -163,7 +164,9 @@ function GameDetails({loggedInUser}) {
                                 onClick={() => navigate(`/edit-game/${game.id}`)}>
                                 Edit Game
                             </button>
-                            <AdminGameManage game={game} />
+                            {loggedInUser.role === "admin" && game.internal_status == "in_review" && (
+                                <AdminGameManage game={game} />
+                            )}
                         </>
                     )}
                 </div>

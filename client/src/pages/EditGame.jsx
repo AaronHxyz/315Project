@@ -1,9 +1,9 @@
 import { useFetcher, useNavigate, useParams } from "react-router-dom";
 import { useState, useEffect } from "react";
-import { getIGDBgame } from "../api";
+import { getIGDBgame, call, API_BASE_URL, callRaw } from "../api";
 import "./EditGame.css";
 
-function EditGame() {
+function EditGame({user}) {
 
     const navigate = useNavigate();
     const { id } = useParams();
@@ -25,7 +25,14 @@ function EditGame() {
     const [coverPreview, setCoverPreview] = useState(null);
     const [gameImagePreviews, setGameImagePreviews] = useState([]);
 
+    const [changedCover, setChangedCover] = useState(false);
+    const [changedImages, setChangedImages] = useState(false);
+    const [orignalImageCount, setOriginalImageCount] = useState(0);
+
     useEffect(() => {
+        if (!user) {
+            navigate("/game/l"+id);
+        }
 
         let active = true;
 
@@ -34,26 +41,29 @@ function EditGame() {
                 setLoading(true);
                 setError("");
 
-                const result = await getIGDBgame(id);
+                const result = await call(`/games/${id}`, "GET");
 
                 if (!active) {
                     return;
                 }
-
-                const developer = result.involved_companies?.find(company => company.developer);
+                if (result.created_by !== user.id && user.role !== "admin") {
+                    setError("You do not have permission to edit this game.");
+                    setLoading(false);
+                    return;
+                }
 
                 setGame(result);
-                setTitle(result.name || "");
-                setDescription(result.summary || "");
-                setCompany(developer?.company?.name || "");
+                setTitle(result.title);
+                setDescription(result.description);
+                setCompany(result.company);
+                setReleaseDate(result.published_at ? result.published_at.split("T")[0] : "");
+                setPlatforms(result.platforms.join(", "));
+                setOriginalCover(result.cover_splash ? `${API_BASE_URL}/games/${id}/cover.webp` : "");
+                setCoverPreview(result.cover_splash ? `${API_BASE_URL}/games/${id}/cover.webp` : null);
 
-                setReleaseDate(result.first_release_date ? new Date(result.first_release_date * 1000).toISOString().split("T")[0] : "");
+                setGameImages(result.assets.map(asset => asset.url));
+                setOriginalImageCount(result.assets.length);
 
-                setPlatforms(result.platforms?.map(platform => platform.name).join(", ") || "");
-
-                setOriginalCover(result.cover?.url ? `https:${result.cover.url.replace("t_thumb", "t_cover_big")}` : "");
-
-                setGameImages(result.screenshots?.map(image => `https:${image.url.replace("t_thumb", "t_screenshot_big")}`) || []);
             } catch (err) {
                 if (active) {
                     setError(err.message);
@@ -118,10 +128,67 @@ function EditGame() {
         );
     }
 
+    async function submitHandler(event) {
+        event.preventDefault();
+
+        const button = document.querySelector(".save-game-button");
+        const errorText = document.querySelector(".error-text");
+        button.disabled = true;
+        errorText.textContent = "";
+
+        try{
+            const resp = await call(`/games/${id}`, "PATCH", {
+                title,
+                description,
+                company,
+                releaseDate,
+                platforms: platforms.split(",").map(p => p.trim()),
+            });
+        } catch (error) {
+            console.error("Error updating game details:", error);
+            errorText.textContent = error.message;
+            button.disabled = false;
+            return;
+        }
+
+        if (changedCover){
+            try{
+                await callRaw(`/games/${id}/cover`, {
+                    method: "PUT",
+                    body: coverImage,
+                    credentials: "include",
+                });
+            } catch (error) {
+                console.error("Error updating cover image:", error);
+                errorText.textContent = "Failed to update cover image. Please try again.";
+                button.disabled = false;
+                return;
+            }
+        }
+        if (changedImages){
+            const uploadImgs = gameImages.slice(orignalImageCount);
+            try{
+                for (const img of uploadImgs){
+                    await callRaw(`/games/${id}/images`, {
+                        method: "POST",
+                        body: img,
+                        credentials: "include",
+                    });
+                }
+            } catch (error) {
+                console.error("Error uploading game images:", error);
+                errorText.textContent = "Failed to update game images. Please try again.";
+                button.disabled = false;
+                return;
+            }
+        }
+        navigate(`/game/l${id}`);
+    }
+
     
 
     return (
-        <div className="edit-game-page">
+        <form className="edit-game-page" onSubmit={submitHandler}>
 
             <h1>Edit Game</h1>
 
@@ -153,7 +220,7 @@ function EditGame() {
                             ))}
 
                             {/* add screenshot button */}
-                            {gameImages.length < 5 && (
+                            {(
                                 <>
                                     <label htmlFor="game-images-input" className="add-game-image" > + <span>Add Image</span> </label>
 
@@ -161,10 +228,11 @@ function EditGame() {
                                             const selectedImages = Array.from(event.target.files);
 
                                             setGameImages(previousImages =>
-                                                [...previousImages, ...selectedImages].slice(0, 5)
+                                                [...previousImages, ...selectedImages]
                                             );
 
                                             event.target.value = "";
+                                            setChangedImages(true);
                                         }}
                                     />
                                 </>
@@ -194,7 +262,9 @@ function EditGame() {
 
                         <label htmlFor="cover-upload-input" className="browse-button" > Browse </label>
 
-                        <input id="cover-upload-input" type="file" accept="image/*" hidden onChange={(event) => { setCoverImage(event.target.files[0] || null); }} />
+                        <input id="cover-upload-input" type="file" accept="image/*" hidden onChange={(event) => { 
+                            setChangedCover(true);
+                            setCoverImage(event.target.files[0] || null); }} />
 
                         <span>
                             {coverImage ? coverImage.name : "No photo selected"}
@@ -229,9 +299,10 @@ function EditGame() {
 
             </div>
 
-            <button className="save-game-button" type="button" onClick={() => alert("Loading and editing works, but saving changes to GameHub is not connected yet.")} > Save Changes </button>
+            <button className="save-game-button" type="submit" > Save Changes </button>
+            <p className="error-text"></p>
 
-        </div>
+        </form>
     );
 }
 
