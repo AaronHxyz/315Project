@@ -7,7 +7,7 @@ import * as AdminModule from "./Admin";
 import { useNavigate } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
-import { getIGDBgame } from "../api";
+import { getIGDBgame, call, API_BASE_URL } from "../api";
 import { SaveGame } from "../components/GameInfo/SaveGame";
 import {GameComments} from "../components/Comments/GameComments";
 import "./GameDetails.css";
@@ -74,8 +74,47 @@ function GameDetails({loggedInUser}) {
                 }
             }
         }
+        async function fetchGameLocal(){
+            try {
+                setLoading(true);
+                setError("");
+                // Remove first char of id
+                const gameId = id.substring(1);
+                const result = await call(`/games/${gameId}`, "GET");
+                if (!active) {
+                    return 
+                }
 
-        fetchGame();
+
+                setGame({
+                    id: result.id,
+                    title: result.title,
+                    releaseDate: result.published_at ? new Date(result.published_at).toLocaleDateString() : "Unknown release date",
+                    developer: result.company || "Unknown developer",
+                    cover: result.cover_splash ? API_BASE_URL + "/games/" + result.id + "/cover.webp" : "",
+                    screenshots: result.assets?.map(asset => asset.url) || [],
+                    trailerId: result.trailer ? result.trailer.split("v=")[1] : "",
+                    genres: result.genres || [],
+                    platforms: result.platforms || [],
+                    description: result.description || "No description available."
+                });
+            } catch (err) {
+                if (active) {
+                    setError(err.message);
+                }
+            } finally {
+                if (active) {
+                    setLoading(false);
+                }
+            }
+        }
+
+        if (isNaN(id)) {
+            fetchGameLocal();
+        } else {
+            fetchGame();
+        }
+
 
         return () => {
             active = false;
@@ -89,6 +128,8 @@ function GameDetails({loggedInUser}) {
     if (error || !game) {
         return <div className="game-details"><p>{error || "Game not found."}</p></div>;
     }
+
+    console.log("Game details loaded:", game);
 
 
     return (
