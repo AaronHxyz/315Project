@@ -624,6 +624,9 @@ app.get("/api/games/:gameId", async (req, res) => {
         if (!game) {
             return res.status(404).json({ message: "Game not found" });
         }
+        if (game.internal_status !== "public" && !(req.session.user && (req.session.user.role === "admin" || req.session.user.id == game.created_by))) {
+            return res.status(403).json({ message: "You do not have permission to view this game." });
+        }
         game.cover_splash = game.cover_splash ? true : false;
 
         const assets = await get("SELECT id, filename, filesize, type FROM public.\"gameAssets\" WHERE game_id = $1", [gameId]);    
