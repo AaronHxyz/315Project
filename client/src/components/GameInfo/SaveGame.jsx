@@ -3,7 +3,7 @@ import "./GameInfo.css";
 import {useEffect, useState} from "react";
 import {fetchSavedGameUser, updateSavedGame} from "../../api";
 
-export function SaveGame({ shown, gameId, userName }) {
+export function SaveGame({ shown, gameId, isLocal, userName }) {
     const [savedState, setSavedState] = useState(null);
 
     useEffect(() => {
@@ -11,7 +11,7 @@ export function SaveGame({ shown, gameId, userName }) {
             try {
                 const savedGamesData = await fetchSavedGameUser(userName);
                 const gameIdNum = parseInt(gameId, 10);
-                const savedGame = savedGamesData.find(savedGame => savedGame.id === gameIdNum);
+                const savedGame = savedGamesData.find(savedGame => savedGame.id === gameIdNum && savedGame.game_type === (isLocal ? 1 : 0));
                 if (!savedGame) {
                     setSavedState({
                         wishlisted: false,
@@ -35,7 +35,7 @@ export function SaveGame({ shown, gameId, userName }) {
 
     async function handleSaveGame(saveType, isSaved) {
         try {
-            await updateSavedGame(gameId, saveType, isSaved);
+            await updateSavedGame(gameId, isLocal, saveType, isSaved);
 
             const checkboxStates = {
                 wishlisted: false,

@@ -3,12 +3,12 @@ import Comment from "../Comments/UserComment";
 import { useState, useEffect } from "react";
 import { call } from "../../api";
 
-export function GameComments({ loggedInUser, gameId }) {
+export function GameComments({ loggedInUser, gameId, isLocal }) {
 
     const [comments, setComments] = useState(null);
     async function fetchComments() {
         try {
-            const comments = await call(`/games/${gameId}/comments`, "GET");
+            const comments = await call(`/games/${isLocal ? "1" : "0"}-${gameId}/comments`, "GET");
             setComments(comments);
         }
         catch (error) {
@@ -30,7 +30,7 @@ export function GameComments({ loggedInUser, gameId }) {
         input.disabled = true;
         input.placeholder = "Posting comment...";
         try {
-            await call(`/games/${gameId}/comments`, "POST", { comment: commentText });
+            await call(`/games/${isLocal ? "1" : "0"}-${gameId}/comments`, "POST", { comment: commentText });
             fetchComments();
         } catch (error) {
             console.error("Error posting comment:", error);

@@ -13,7 +13,7 @@ function Comment({ comment, isAuthor }) {
             return;
         }
         try {
-            await call(`/games/${comment.game_id}/comments/${comment.id}`, "DELETE");
+            await call(`/games/${comment.game_type}-${comment.game_id}/comments/${comment.id}`, "DELETE");
             document.getElementById(`comment-id-${comment.id}`).remove();
         }
         catch (error) {
@@ -27,7 +27,7 @@ function Comment({ comment, isAuthor }) {
             return; // User cancelled the prompt
         }
         try {
-            await call(`/games/${comment.game_id}/comments/${comment.id}`, "PATCH", { comment: newComment });
+            await call(`/games/${comment.game_type}-${comment.game_id}/comments/${comment.id}`, "PATCH", { comment: newComment });
             document.querySelector(`#comment-id-${comment.id} .comment-body p:last-child`).textContent = newComment;
         }
         catch (error) {

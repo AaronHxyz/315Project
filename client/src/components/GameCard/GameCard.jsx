@@ -5,8 +5,9 @@ import { GameInfo } from "../GameInfo/GameInfo";
 export function GameCard({ game }){
     const navigate = useNavigate();
 
+    const gameId = game.game_type === 0 ? game.id : `l${game.id}`;
     return (
-        <div className="game-card" onClick={() => navigate(`/game/${game.id}`)}>
+        <div className="game-card" onClick={() => navigate(`/game/${gameId}`)}>
             <div className="game-card-cover">
                 <img src={game.cover} alt={game.title} title="Game cover image from IGDB"/>
             </div>
@@ -17,9 +18,10 @@ export function GameCard({ game }){
 
 export function GameCardList({ game }){
     const navigate = useNavigate();
+    const gameId = game.game_type === 0 ? game.id : `l${game.id}`;
 
     return (
-        <div className="game-list-item" onClick={() => navigate(`/game/${game.id}`)}>
+        <div className="game-list-item" onClick={() => navigate(`/game/${gameId}`)}>
             <div className="game-list-cover">
                 <img src={game.cover} alt={game.title} title="Game cover image from IGDB"/>
             </div>

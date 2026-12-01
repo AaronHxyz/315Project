@@ -124,9 +124,9 @@ export async function fetchSavedGameUser(handle) {
     return await response.json();
 }
 
-export async function updateSavedGame(gameId, saveType, saved){
+export async function updateSavedGame(gameId, isLocal, saveType, saved){
     const method = saved ? "PUT" : "DELETE";
-    const response = await fetch(`${API_BASE_URL}/users/@me/games/${saveType}/${gameId}`, {
+    const response = await fetch(`${API_BASE_URL}/users/@me/games/${saveType}/${isLocal ? "1" : "0"}-${gameId}`, {
         method: method,
         credentials: "include",
     });
