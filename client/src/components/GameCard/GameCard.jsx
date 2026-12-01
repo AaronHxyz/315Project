@@ -5,7 +5,7 @@ import { GameInfo } from "../GameInfo/GameInfo";
 export function GameCard({ game }){
     const navigate = useNavigate();
 
-    const gameId = game.game_type === 0 ? game.id : `l${game.id}`;
+    const gameId = game.game_type === 1 ? `l${game.id}` : game.id;
     return (
         <div className="game-card" onClick={() => navigate(`/game/${gameId}`)}>
             <div className="game-card-cover">
@@ -18,7 +18,7 @@ export function GameCard({ game }){
 
 export function GameCardList({ game }){
     const navigate = useNavigate();
-    const gameId = game.game_type === 0 ? game.id : `l${game.id}`;
+    const gameId = game.game_type === 1 ? `l${game.id}` : game.id;
 
     return (
         <div className="game-list-item" onClick={() => navigate(`/game/${gameId}`)}>
