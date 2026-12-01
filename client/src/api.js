@@ -72,6 +72,18 @@ export async function getFeaturedGames(filter){
     return await response.json();    
 }
 
+export async function getBrowseGames() {
+    const response = await fetch(`${API_BASE_URL}/v1/games/browse`, {
+        credentials: "include"
+    });
+
+    if (!response.ok) {
+        throw new Error("Failed to fetch Browse games");
+    }
+
+    return await response.json();
+}
+
 export async function getMe(){
     const response = await fetch(`${API_BASE_URL}/me`, {
         method: "GET",

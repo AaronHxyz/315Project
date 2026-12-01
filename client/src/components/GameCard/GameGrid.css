@@ -111,3 +111,18 @@
 .game-list-item:hover .game-list-cover img{
     transform: scale(1.05);
 }
+
+.game-card-rating {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+}
+
+.game-card-rating strong {
+    color: #2878d0;
+}
+
+.game-card-rating span {
+    color: #777777;
+}

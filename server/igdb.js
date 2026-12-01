@@ -127,6 +127,66 @@ async function getFeaturedGames(filter) {
         
 }
 
+async function getBrowseGames() {
+    const token = await getAccessToken();
+    const now = Math.floor(Date.now() / 1000);
+    const yearAgo = now - (365 * 24 * 60 * 60);
+
+    const response = await fetch(`${IGDB_BASE_URL}/games`, {
+        method: "POST",
+        headers: {"Client-ID": process.env.IGDB_CLIENT_ID,"Authorization": `Bearer ${token}`,"Content-Type": "text/plain",},
+        body: `
+            fields
+                name,
+                first_release_date,
+                cover.url,
+                genres.name,
+                rating,
+                rating_count,
+                total_rating,
+                total_rating_count;
+            where cover != null
+                & first_release_date != null
+                & first_release_date < ${now};
+            sort first_release_date desc;
+            limit 50;
+        `,
+    });
+
+    if (!response.ok) {
+        throw new Error("Failed to retrieve Browse games from IGDB");
+    }
+
+    const games = await response.json();
+
+    return games.map(game => {
+        let flags = 0;
+
+        if (game.first_release_date > yearAgo) {
+            flags |= 1 << 0;
+        }
+
+        if (game.total_rating_count >= 50) {
+            flags |= 1 << 1;
+        }
+
+        return {
+            id: game.id,
+            title: game.name,
+            cover: game.cover?.url
+                ? `https:${game.cover.url.replace("t_thumb", "t_cover_big")}`
+                : "",
+            publishedAt: game.first_release_date || 0,
+            genres: game.genres?.map(genre => genre.name) || [],
+            rating: game.rating ?? null,
+            ratingCount: game.rating_count ?? 0,
+            totalRating: game.total_rating ?? null,
+            totalRatingCount: game.total_rating_count ?? 0,
+            flags,
+        };
+    });
+}
+
 async function fetchGamesByIds(ids) {
     const token = await getAccessToken();
 
@@ -152,4 +212,4 @@ async function fetchGamesByIds(ids) {
 
 }
 
-module.exports = { searchGames, getGamesByID, fetchGamesByIds, getFeaturedGames };
+module.exports = { searchGames, getGamesByID, fetchGamesByIds, getFeaturedGames, getBrowseGames };
