@@ -481,6 +481,277 @@ app.delete("/api/games/:gameId/comments/:commentId", requireLogin, async (req, r
     }
 });
 
+
+// ==========================================
+// 4. Adding Games / Modifying Games
+// ==========================================
+
+app.post("/api/games/add", requireLogin, async (req, res) => {
+    try {
+        const { title, description, company, releaseDate, platforms, trailer } = req.body;
+
+
+        if(!title || typeof title !== "string" || title.length > 255){
+            return res.status(400).json({ message: "Invalid title" });
+        }
+        if (!description || typeof description !== "string" || description.length > 1000) {
+            return res.status(400).json({ message: "Invalid description" });
+        }
+        if (!company || typeof company !== "string" || company.length > 255) {
+            return res.status(400).json({ message: "Invalid company" });
+        }
+        if (!releaseDate || isNaN(Date.parse(releaseDate))) {
+            return res.status(400).json({ message: "Invalid release date" });
+        }
+        if (!Array.isArray(platforms) || platforms.some(p => typeof p !== "string" || p.length > 100)) {
+            return res.status(400).json({ message: "Invalid platforms" });
+        }
+        if (!trailer || typeof trailer !== "string" || !/^https?:\/\/(www\.)?youtube\.com\/watch\?v=[\w-]+$/.test(trailer)) {
+            return res.status(400).json({ message: "Invalid trailer URL, must be a valid YouTube URL" });
+        }
+
+        const insertQuery = `
+            INSERT INTO public."Games" (title, description, company, published_at, platforms, trailer, created_by)
+            VALUES ($1, $2, $3, $4, $5, $6, $7)
+            RETURNING *
+        `;
+        const result = await getOne(insertQuery, [title, description, company, releaseDate, platforms, trailer, req.session.user.id]);
+        res.status(201).json({...result });
+    }
+    catch (error) {
+        console.error("Error adding game:", error);
+        res.status(500).json({ message: "Internal server error" });
+    }
+});
+
+app.patch("/api/games/:gameId", requireLogin, async (req, res) => {
+    try {
+        const gameId = Number(req.params.gameId);
+        const { title, description, company, releaseDate, platforms, trailer } = req.body;
+
+        if (!Number.isInteger(gameId) || gameId <= 0) {
+            return res.status(400).json({ message: "Invalid game ID" });
+        }
+        // If not admin check if the user is the creator of the game
+        if (!req.session.user.role || req.session.user.role !== "admin") {
+            const game = await getOne("SELECT * FROM public.\"Games\" WHERE id = $1 AND created_by = $2", [gameId, req.session.user.id]);
+            if (!game) {
+                return res.status(403).json({ message: "You do not have permission to edit this game" });
+            }
+        }
+
+        const updates = [];
+        const values = [];
+        let index = 1;
+
+        if (title) {
+            if (typeof title !== "string" || title.length > 255) {
+                return res.status(400).json({ message: "Invalid title" });
+            }
+            updates.push(`title = $${index++}`);
+            values.push(title);
+        }
+        if (description) {
+            if (typeof description !== "string" || description.length > 1000) {
+                return res.status(400).json({ message: "Invalid description" });
+            }
+            updates.push(`description = $${index++}`);
+            values.push(description);
+        }
+        if (company) {
+            if (typeof company !== "string" || company.length > 255) {
+                return res.status(400).json({ message: "Invalid company" });
+            }
+            updates.push(`company = $${index++}`);
+            values.push(company);
+        }
+        if (releaseDate) {
+            if (isNaN(Date.parse(releaseDate))) {
+                return res.status(400).json({ message: "Invalid release date" });
+            }
+            updates.push(`published_at = $${index++}`);
+            values.push(releaseDate);
+        }
+        if (platforms) {
+            if (!Array.isArray(platforms) || platforms.some(p => typeof p !== "string" || p.length > 100)) {
+                return res.status(400).json({ message: "Invalid platforms" });
+            }
+            updates.push(`platforms = $${index++}`);
+            values.push(platforms);
+        }
+        if (trailer) {
+            if (typeof trailer !== "string" || !/^https?:\/\/(www\.)?youtube\.com\/watch\?v=[\w-]+$/.test(trailer)) {
+                return res.status(400).json({ message: "Invalid trailer URL, must be a valid YouTube URL" });
+            }
+            updates.push(`trailer = $${index++}`);
+            values.push(trailer);
+        }
+
+        if (updates.length === 0) {
+            return res.status(400).json({ message: "No valid fields to update" });
+        }
+
+        const updateQuery = `UPDATE public."Games" SET ${updates.join(", ")} WHERE id = $${index} RETURNING *`;
+        values.push(gameId);
+        const updatedGame = await getOne(updateQuery, values);
+        if (!updatedGame) {
+            return res.status(404).json({ message: "Game not found" });
+        }
+        res.json(updatedGame);
+    } catch (error) {
+        console.error("Error updating game:", error);
+        res.status(500).json({ message: "Internal server error" });
+    }
+});
+
+app.get("/api/games/:gameId", async (req, res) => {
+    try {
+        const gameId = Number(req.params.gameId);
+        if (!Number.isInteger(gameId) || gameId <= 0) {
+            return res.status(400).json({ message: "Invalid game ID" });
+        }
+        const game = await getOne("SELECT * FROM public.\"Games\" WHERE id = $1", [gameId]);
+        if (!game) {
+            return res.status(404).json({ message: "Game not found" });
+        }
+        game.cover_splash = game.cover_splash ? true : false;
+
+        const assets = await get("SELECT id, filename, filesize, type FROM public.\"gameAssets\" WHERE game_id = $1", [gameId]);    
+
+        assets.forEach(asset => {
+            asset.url = req.protocol + "://" + req.get("host") + `/api/games/${gameId}/images/${asset.id}.webp`;
+        });
+
+        res.json({ ...game, assets });
+    } catch (error) {
+        console.error("Error fetching game:", error);
+        res.status(500).json({ message: "Internal server error" });
+    }
+});
+
+
+app.put("/api/games/:gameId/cover", requireLogin, express.raw({ type: 'image/*', limit: '10mb' }), async (req, res) => {
+    try {
+        const gameId = Number(req.params.gameId);
+        if (!Number.isInteger(gameId) || gameId <= 0) {
+            return res.status(400).json({ message: "Invalid game ID" });
+        }
+        
+        // If not admin check if the user is the creator of the game
+        if (!req.session.user.role || req.session.user.role !== "admin") {
+            const game = await getOne("SELECT * FROM public.\"Games\" WHERE id = $1 AND created_by = $2", [gameId, req.session.user.id]);
+            if (!game) {
+                return res.status(403).json({ message: "You do not have permission to update this game's cover" });
+            }
+        }
+
+        // Ensure bytes were received
+        if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
+            return res.status(400).json({ error: 'No image bytes provided' });
+        }
+
+        // Resize to 264x352 (t_cover_big) using sharp
+        const webpBuffer = await sharp(req.body)
+            .resize(264, 352)
+            .webp({ quality: 80 })
+            .toBuffer();
+
+        const updateCount = await run("UPDATE public.\"Games\" SET cover_splash = $1 WHERE id = $2", [webpBuffer, gameId]);
+        if (updateCount === 0) {
+            return res.status(404).json({ message: "Game not found" });
+        }
+        res.status(204).send();
+
+    } catch (error) {
+        console.error("Error updating game cover:", error);
+        res.status(500).json({ message: "Internal server error" });
+    }
+});
+
+app.post("/api/games/:gameId/images", requireLogin, express.raw({ type: 'image/*', limit: '10mb' }), async (req, res) => {
+    try {
+        const gameId = Number(req.params.gameId);
+        if (!Number.isInteger(gameId) || gameId <= 0) {
+            return res.status(400).json({ message: "Invalid game ID" });
+        }
+
+        // If not admin check if the user is the creator of the game
+        if (!req.session.user.role || req.session.user.role !== "admin") {
+            const game = await getOne("SELECT * FROM public.\"Games\" WHERE id = $1 AND created_by = $2", [gameId, req.session.user.id]);
+            if (!game) {
+                return res.status(403).json({ message: "You do not have permission to add images to this game" });
+            }
+        }
+
+        // Ensure bytes were received
+        if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
+            return res.status(400).json({ error: 'No image bytes provided' });
+        }
+
+
+        // Resize image to Nx512 keep aspect ratio using sharp
+        const resizedBuffer = await sharp(req.body)
+            .resize({ width: null, height: 512, fit: 'inside' })
+            .webp({ quality: 80 })
+            .toBuffer();
+
+        const insertQuery = `
+            INSERT INTO public."gameAssets" (filename, filesize, type, game_id, blob)
+            VALUES ($1, $2, $3, $4, $5)
+            RETURNING *
+        `;
+        const filename = `game_${gameId}_${Date.now()}.webp`;
+        const insertedAsset = await getOne(insertQuery, [filename, resizedBuffer.length, 'screenshots', gameId, resizedBuffer]);
+        return res.status(201).json({ id: insertedAsset.id, filename: insertedAsset.filename });
+    } catch (error) {
+        console.error("Error adding game image:", error);
+        res.status(500).json({ message: "Internal server error" });
+    }
+});
+
+
+// ASSETS LOADING
+
+app.get("/api/games/:gameId/images/:imageId.webp", async (req, res) => {
+    try {
+        const gameId = Number(req.params.gameId);
+        const imageId = Number(req.params.imageId);
+        if (!Number.isInteger(gameId) || gameId <= 0 || !Number.isInteger(imageId) || imageId <= 0) {
+            return res.status(400).json({ message: "Invalid game ID or image ID" });
+        }
+
+        const image = await getOne("SELECT blob, type FROM public.\"gameAssets\" WHERE id = $1 AND game_id = $2", [imageId, gameId]);
+        if (!image) {
+            return res.status(404).json({ message: "Image not found" });
+        }
+        res.setHeader("Content-Type", "image/webp");
+        res.send(image.blob);
+    } catch (error) {
+        console.error("Error fetching game image:", error);
+        res.status(500).json({ message: "Internal server error" });
+    }
+});
+app.get("/api/games/:gameId/cover.webp", async (req, res) => {
+    try {
+        const gameId = Number(req.params.gameId);
+        if (!Number.isInteger(gameId) || gameId <= 0) {
+            return res.status(400).json({ message: "Invalid game ID" });
+        }
+
+        const game = await getOne("SELECT cover_splash FROM public.\"Games\" WHERE id = $1", [gameId]);
+        if (!game || !game.cover_splash) {
+            return res.status(404).json({ message: "Cover image not found" });
+        }
+        res.setHeader("Content-Type", "image/webp");
+        res.send(game.cover_splash);
+    } catch (error) {
+        console.error("Error fetching game cover:", error);
+        res.status(500).json({ message: "Internal server error" });
+    }
+});
+
+
+
 app.listen(PORT, () => {
     console.log(`Server running at http://localhost:${PORT}`);
 });

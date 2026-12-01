@@ -172,6 +172,10 @@
 .cover-upload button:hover {
     background-color: #1e5fa8;
 }
+.save-game-button:disabled {
+    background-color: #cccccc;
+    cursor: not-allowed;
+}
 
 /* Smaller screens */
 @media (max-width: 750px) {

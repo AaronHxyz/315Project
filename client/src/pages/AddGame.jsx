@@ -1,9 +1,10 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
+import { call, callRaw } from "../api";
 
 import "./EditGame.css";
 
-function AddGame() {
+function AddGame({user}) {
 
     const navigate = useNavigate();
 
@@ -12,12 +13,17 @@ function AddGame() {
     const [company, setCompany] = useState("");
     const [releaseDate, setReleaseDate] = useState("");
     const [platforms, setPlatforms] = useState("");
+    const [trailer, setTrailer] = useState("");
 
     const [coverImage, setCoverImage] = useState(null);
     const [coverPreview, setCoverPreview] = useState(null);
     const [gameImagePreviews, setGameImagePreviews] = useState([]);
 
     useEffect(() => {
+        if (!user) {
+            navigate("/login");
+        }
+
         if (!coverImage) {
             setCoverPreview(null);
             return;
@@ -43,8 +49,67 @@ function AddGame() {
         };
     }, [gameImages]);
 
+    async function submitHandler(event) {
+        event.preventDefault();
+
+        const button = document.querySelector(".save-game-button");
+        const errorText = document.querySelector(".error-text");
+
+        button.disabled = true;
+        errorText.textContent = "";
+
+        let gameId;
+        try{
+            const resp = await call("/games/add", "POST", {
+                title,
+                description,
+                company,
+                releaseDate,
+                platforms: platforms.split(",").map(p => p.trim()),
+                trailer
+            });
+            gameId = resp.id;
+        } catch (error) {
+            console.error("Error adding game:", error);
+            errorText.textContent = "Failed to add game. Please try again.";
+            button.disabled = false;
+            return;
+        }
+        try {
+            if (coverImage) {
+                await callRaw(`/games/${gameId}/cover`, {
+                    method: "PUT",
+                    body: coverImage,
+                    credentials: "include",
+                });
+            }
+        } catch (error) {
+            console.error("Error uploading cover image:", error);
+            errorText.textContent = "Failed to upload cover image. Please try again.";
+            button.disabled = false;
+            return;
+        }
+        try {
+            for (const image of gameImages) {
+                await callRaw(`/games/${gameId}/images`, {
+                    method: "POST",
+                    body: image,
+                    credentials: "include",
+                });
+            }
+        } catch (error) {
+            console.error("Error uploading game images:", error);
+            errorText.textContent = "Failed to upload game images. Please try again.";
+            button.disabled = false;
+            return;
+        }
+
+        navigate(`/game/l${gameId}`);
+
+    }
+
     return (
-        <div className="edit-game-page">
+        <form className="edit-game-page" id="add-game-form" onSubmit={submitHandler}>
 
             <h1>Add Game</h1>
 
@@ -152,11 +217,17 @@ function AddGame() {
                     <input type="text" placeholder="Enter platforms..." value={platforms} onChange={(event) => setPlatforms(event.target.value)}/>
                 </div>
 
+                <div className="edit-game-field">
+                    <label>Trailer:</label>
+                    <input type="text" placeholder="youtube.com/watch?v=...." value={trailer} onChange={(event) => setTrailer(event.target.value)}/>
+                </div>
+
             </div>
 
-            <button className="save-game-button" type="button" onClick={() => navigate("/")}> Add Game </button>
+            <button className="save-game-button" type="submit"> Add Game </button>
+            <p className="error-text"></p>
 
-        </div>
+        </form>
     );
 
 
