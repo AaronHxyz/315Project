@@ -242,37 +242,59 @@ app.get("/api/users/:handle/games", async (req, res) => {
         if (!user) {
             return res.status(404).json({ message: "User not found" });
         }
-        const gameIds = await get(`SELECT game_id, save_type FROM public."SavedGames" WHERE user_id = $1`, [user.id]);
+        const gameIds = await get(`SELECT game_id, save_type, game_type FROM public."SavedGames" WHERE user_id = $1`, [user.id]);
         if (!gameIds || gameIds.length === 0) {
             return res.json([]);
         }
-        const games = await fetchGamesByIds(gameIds.map(g => g.game_id));
-        const gamesWithSaveType = games.map((game) => {
-            const saveType = gameIds.find((g) => g.game_id === game.id)?.save_type || null;
-            return { title: game.name, id: game.id, cover: game.cover.url.replace("t_thumb", "t_cover_big"), save_type: saveType };
-        });
-        res.json(gamesWithSaveType);
+        const igDbGameIds = gameIds.filter(g => g.game_type === 0).map(g => g.game_id);
+        const localGameIds = gameIds.filter(g => g.game_type === 1).map(g => g.game_id);
+
+        let igDbGames = [];
+        if (igDbGameIds.length > 0) {
+            const games = await fetchGamesByIds(igDbGameIds);
+            igDbGames = games.map((game) => {
+                const saveType = gameIds.find((g) => g.game_id === game.id)?.save_type || null;
+                return { title: game.name, id: game.id, cover: game.cover.url.replace("t_thumb", "t_cover_big"), save_type: saveType, game_type: 0 };
+            });
+        }
+        
+        let localGames = [];
+        if (localGameIds.length > 0) {
+            const localGamesDb = await get(`SELECT id, title, cover_splash FROM public."Games" WHERE id = ANY($1)`, [localGameIds]);
+            localGames = localGamesDb.map((game) => {
+                const saveType = gameIds.find((g) => g.game_id === game.id)?.save_type || null;
+                const cover = req.protocol + '://' + req.get('host') + '/api/games/' + game.id + '/cover.webp';
+                return { title: game.title, id: game.id, cover: cover, save_type: saveType, game_type: 1 };
+            });
+        }
+
+        res.json([...igDbGames, ...localGames]);
     } catch (error) {
         console.error("Error fetching user's games:", error);
         res.status(500).json({ message: "Internal server error" });
     }
 });
-app.put("/api/users/@me/games/:saveType/:gameId", requireLogin, async (req, res) => {
+app.put("/api/users/@me/games/:saveType/:gameType-:gameId", requireLogin, async (req, res) => {
     try {
         const { saveType, gameId } = req.params;
         const validSaveTypes = ["currently_playing", "wishlisted", "favorite", "completed"];
         if (!validSaveTypes.includes(saveType)) {
             return res.status(400).json({ message: "Invalid save type" });
         }
+        const gameType = req.params.gameType;
+        if (gameType !== "0" && gameType !== "1") {
+            return res.status(400).json({ message: "Invalid game type" });
+        }
+
         const gameIdNum = Number(gameId);
         if (!Number.isInteger(gameIdNum) || gameIdNum <= 0) {
             return res.status(400).json({ message: "Invalid game ID" });
         }
-        const existingEntry = await getOne(`SELECT * FROM public."SavedGames" WHERE user_id = $1 AND game_id = $2`, [req.session.user.id, gameIdNum]);
+        const existingEntry = await getOne(`SELECT * FROM public."SavedGames" WHERE user_id = $1 AND game_id = $2 AND game_type = $3`, [req.session.user.id, gameIdNum, gameType]);
         if (existingEntry) {
-            await run("UPDATE public.\"SavedGames\" SET save_type = $1 WHERE user_id = $2 AND game_id = $3", [saveType, req.session.user.id, gameIdNum]);
+            await run("UPDATE public.\"SavedGames\" SET save_type = $1 WHERE user_id = $2 AND game_id = $3 AND game_type = $4", [saveType, req.session.user.id, gameIdNum, gameType]);
         } else {
-            await run("INSERT INTO public.\"SavedGames\" (user_id, game_id, save_type) VALUES ($1, $2, $3)", [req.session.user.id, gameIdNum, saveType]);
+            await run("INSERT INTO public.\"SavedGames\" (user_id, game_id, save_type, game_type) VALUES ($1, $2, $3, $4)", [req.session.user.id, gameIdNum, saveType, gameType]);
         }
         res.status(204).send();
     }
@@ -397,12 +419,17 @@ app.put("/api/users/@me/avatar", requireLogin, express.raw({ type: 'image/*', li
 // 3. Game comments/revies
 // ==========================================
 
-app.get("/api/games/:gameId/comments", async (req, res) => {
+app.get("/api/games/:gameType-:gameId/comments", async (req, res) => {
     try {
         const gameId = Number(req.params.gameId);
         if (!Number.isInteger(gameId) || gameId <= 0) {
             return res.status(400).json({ message: "Invalid game ID" });
         }
+        const gameType = req.params.gameType;
+        if (gameType !== "0" && gameType !== "1") {
+            return res.status(400).json({ message: "Invalid game type" });
+        }
+
         const comments = await get(`
             SELECT
                 c.id,
@@ -414,9 +441,9 @@ app.get("/api/games/:gameId/comments", async (req, res) => {
                 u.avatar is not NULL as has_avatar
             FROM public."GameComments" c
             JOIN public."users" u ON c.user_id = u.id
-            WHERE c.game_id = $1
+            WHERE c.game_id = $1 AND c.game_type = $2
             ORDER BY c.created_at DESC
-        `, [gameId]);
+        `, [gameId, gameType]);
         res.json(comments);
     } catch (error) {
         console.error("Error fetching comments:", error);
@@ -424,7 +451,7 @@ app.get("/api/games/:gameId/comments", async (req, res) => {
     }
 });
 
-app.post("/api/games/:gameId/comments", requireLogin, async (req, res) => {
+app.post("/api/games/:gameType-:gameId/comments", requireLogin, async (req, res) => {
     try {
         const gameId = Number(req.params.gameId);
         const { comment } = req.body;
@@ -437,7 +464,11 @@ app.post("/api/games/:gameId/comments", requireLogin, async (req, res) => {
         if (comment.length > 1000) {
             return res.status(400).json({ message: "Comment is too long" });
         }
-        await run("INSERT INTO public.\"GameComments\" (user_id, game_id, comment) VALUES ($1, $2, $3)", [req.session.user.id, gameId, comment]);
+        const gameType = req.params.gameType;
+        if (gameType !== "0" && gameType !== "1") {
+            return res.status(400).json({ message: "Invalid game type" });
+        }
+        await run("INSERT INTO public.\"GameComments\" (user_id, game_id, comment, game_type) VALUES ($1, $2, $3, $4)", [req.session.user.id, gameId, comment, gameType]);
         res.status(201).json({ message: "Created" });
     } catch (error) {
         console.error("Error adding comment:", error);
@@ -445,7 +476,7 @@ app.post("/api/games/:gameId/comments", requireLogin, async (req, res) => {
     }
 });
 
-app.patch("/api/games/:gameId/comments/:commentId", requireLogin, async (req, res) => {
+app.patch("/api/games/:gameType-:gameId/comments/:commentId", requireLogin, async (req, res) => {
     try {
         const gameId = Number(req.params.gameId);
         const commentId = Number(req.params.commentId);
@@ -453,6 +484,11 @@ app.patch("/api/games/:gameId/comments/:commentId", requireLogin, async (req, re
         if (!Number.isInteger(gameId) || gameId <= 0 || !Number.isInteger(commentId) || commentId <= 0) {
             return res.status(400).json({ message: "Invalid game ID or comment ID" });
         }
+        const gameType = req.params.gameType;
+        if (gameType !== "0" && gameType !== "1") {
+            return res.status(400).json({ message: "Invalid game type" });
+        }
+        
         if (typeof comment !== "string" || comment.trim() === "") {
             return res.status(400).json({ message: "Comment cannot be empty" });
         }
@@ -460,7 +496,7 @@ app.patch("/api/games/:gameId/comments/:commentId", requireLogin, async (req, re
             return res.status(400).json({ message: "Comment is too long" });
         }
 
-        const editCount = await run("UPDATE public.\"GameComments\" SET comment = $1, modified_at = NOW() WHERE id = $2 AND user_id = $3 AND game_id = $4", [comment, commentId, req.session.user.id, gameId]);
+        const editCount = await run("UPDATE public.\"GameComments\" SET comment = $1, modified_at = NOW() WHERE id = $2 AND user_id = $3 AND game_id = $4 AND game_type = $5", [comment, commentId, req.session.user.id, gameId, gameType]);
         if (editCount === 0) {
             return res.status(404).json({ message: "Comment not found" });
         }
@@ -472,14 +508,18 @@ app.patch("/api/games/:gameId/comments/:commentId", requireLogin, async (req, re
     }
 });
 
-app.delete("/api/games/:gameId/comments/:commentId", requireLogin, async (req, res) => {
+app.delete("/api/games/:gameType-:gameId/comments/:commentId", requireLogin, async (req, res) => {
     try {
         const gameId = Number(req.params.gameId);
         const commentId = Number(req.params.commentId);
         if (!Number.isInteger(gameId) || gameId <= 0 || !Number.isInteger(commentId) || commentId <= 0) {
             return res.status(400).json({ message: "Invalid game ID or comment ID" });
         }
-        const deleteCount = await run("DELETE FROM public.\"GameComments\" WHERE id = $1 AND user_id = $2 AND game_id = $3", [commentId, req.session.user.id, gameId]);
+        const gameType = req.params.gameType;
+        if (gameType !== "0" && gameType !== "1") {
+            return res.status(400).json({ message: "Invalid game type" });
+        }
+        const deleteCount = await run("DELETE FROM public.\"GameComments\" WHERE id = $1 AND user_id = $2 AND game_id = $3 AND game_type = $4", [commentId, req.session.user.id, gameId, gameType]);
         if (deleteCount === 0) {
             return res.status(404).json({ message: "Comment not found" });
         }

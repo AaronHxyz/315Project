@@ -143,7 +143,7 @@ function GameDetails({loggedInUser}) {
                 <div className="game-heading-bottom">
                     <p>{game.releaseDate} | {game.developer}</p>
 
-                    {loggedInUser && !game.localGame && (
+                    {loggedInUser && (
                         <div>
                         <button
                             className="edit-game-button"
@@ -152,7 +152,7 @@ function GameDetails({loggedInUser}) {
                             Save Game
                         </button>
                         { showSaveGame && (
-                            <SaveGame shown={showSaveGame} gameId={game.id} userName={loggedInUser.username} />
+                            <SaveGame shown={showSaveGame} gameId={game.id} isLocal={game.localGame} userName={loggedInUser.username} />
                         )}
                         </div>
                     )}
@@ -195,7 +195,7 @@ function GameDetails({loggedInUser}) {
                 </div>
             </div>
 
-            <GameComments gameId={game.id} loggedInUser={loggedInUser} />
+            <GameComments gameId={game.id} isLocal={game.localGame} loggedInUser={loggedInUser} />
         </div>
     );
 }
