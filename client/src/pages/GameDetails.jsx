@@ -143,6 +143,7 @@ function GameDetails({loggedInUser}) {
                 <div className="game-heading-bottom">
                     <p>{game.releaseDate} | {game.developer}</p>
 
+                    <div>
                     {loggedInUser && (
                         <div>
                         <button
@@ -169,6 +170,7 @@ function GameDetails({loggedInUser}) {
                             )}
                         </>
                     )}
+                    </div>
                 </div>
 
             </div>
