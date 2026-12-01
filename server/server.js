@@ -303,7 +303,7 @@ app.put("/api/users/@me/games/:saveType/:gameType-:gameId", requireLogin, async 
         res.status(500).json({ message: "Internal server error" });
     }
 });
-app.delete("/api/users/@me/games/:saveType/:gameId", requireLogin, async (req, res) => {
+app.delete("/api/users/@me/games/:saveType/:gameType-:gameId", requireLogin, async (req, res) => {
     try {
         const { saveType, gameId } = req.params;
         const validSaveTypes = ["currently_playing", "wishlisted", "favorite", "completed"];
@@ -314,7 +314,11 @@ app.delete("/api/users/@me/games/:saveType/:gameId", requireLogin, async (req, r
         if (!Number.isInteger(gameIdNum) || gameIdNum <= 0) {
             return res.status(400).json({ message: "Invalid game ID" });
         }
-        await run("DELETE FROM public.\"SavedGames\" WHERE user_id = $1 AND game_id = $2 AND save_type = $3", [req.session.user.id, gameIdNum, saveType]);
+        const gameType = req.params.gameType;
+        if (gameType !== "0" && gameType !== "1") {
+            return res.status(400).json({ message: "Invalid game type" });
+        }
+        await run("DELETE FROM public.\"SavedGames\" WHERE user_id = $1 AND game_id = $2 AND save_type = $3 AND game_type = $4", [req.session.user.id, gameIdNum, saveType, gameType]);
         res.status(204).send();
     }
     catch (error) {
