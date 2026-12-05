@@ -165,8 +165,8 @@ function GameDetails({loggedInUser}) {
                                 onClick={() => navigate(`/edit-game/${game.id}`)}>
                                 Edit Game
                             </button>
-                            {loggedInUser.role === "admin" && game.internal_status == "in_review" && (
-                                <AdminGameManage game={game} />
+                            {loggedInUser.role === "admin" && (
+                                <AdminGameManage game={game} setGame={setGame} />
                             )}
                         </>
                     )}

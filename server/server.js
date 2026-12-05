@@ -31,6 +31,12 @@ function requireLogin(req, res, next) {
     }
     next();
 }
+function requireAdmin(req, res, next) {
+    if (!req.session.user || req.session.user.role !== "admin") {
+        return res.status(403).json({ message: "Missing Access" });
+    }
+    next();
+}
 
 
 // ==========================================
@@ -808,6 +814,92 @@ app.get("/api/games/:gameId/cover.webp", async (req, res) => {
 });
 
 
+// ==========================================
+// 4. Admin Endpoints
+// ==========================================
+
+app.get("/api/admin/server-stats", requireAdmin, async (req, res) => {
+    try {
+        const userCount = await getOne("SELECT COUNT(*)::int AS count FROM users");
+        const gameCount = await getOne("SELECT COUNT(*)::int AS count FROM public.\"Games\"");
+        const gamePendingCount = await getOne("SELECT COUNT(*)::int AS count FROM public.\"Games\" WHERE internal_status = 'in_review'");
+        const commentCount = await getOne("SELECT COUNT(*)::int AS count FROM public.\"GameComments\"");
+        res.json({
+            users: userCount.count,
+            games: gameCount.count,
+            pendingGames: gamePendingCount.count,
+            comments: commentCount.count
+        });
+    }
+    catch (error) {
+        console.error("Error fetching server stats:", error);
+        res.status(500).json({ message: "Internal server error" });
+    }
+});
+
+app.get("/api/admin/games/pending", requireAdmin, async (req, res) => {
+    try {
+        const pendingGames = await get("SELECT * FROM public.\"Games\" WHERE internal_status = 'in_review'");
+        // Set cover_splash to true/false based on whether it exists
+        pendingGames.forEach(game => {
+            game.cover_splash = game.cover_splash ? true : false;
+            game.cover = game.cover_splash ? req.protocol + '://' + req.get('host') + '/api/games/' + game.id + '/cover.webp' : null;
+            game.game_type = 1;
+        });
+        res.json(pendingGames);
+    }
+    catch (error) {
+        console.error("Error fetching pending games:", error);
+        res.status(500).json({ message: "Internal server error" });
+    }
+});
+app.put("/api/admin/games/:gameId/status", requireAdmin, async (req, res) => {
+    try {
+        const gameId = Number(req.params.gameId);
+        const { status } = req.body;
+        if (!Number.isInteger(gameId) || gameId <= 0) {
+            return res.status(400).json({ message: "Invalid game ID" });
+        }
+        if (!status) {
+            return res.status(400).json({ message: "Status is required" });
+        }
+        await run("UPDATE public.\"Games\" SET internal_status = $1 WHERE id = $2", [status, gameId]);
+        res.status(204).send();
+    } catch (error) {
+        console.error("Error updating game status:", error);
+        res.status(500).json({ message: "Internal server error" });
+    }
+});
+
+
+app.get("/api/admin/users", requireAdmin, async (req, res) => {
+    try {
+        const users = await get("SELECT id, username, role, created_at, email, avatar IS NOT NULL AS has_avatar FROM users");
+        users.forEach(user => {
+            user.avatar_url = user.has_avatar ? req.protocol + '://' + req.get('host') + '/api/users/' + user.username + '/avatar.webp' : null;
+        });
+        res.json(users);
+    } catch (error) {
+        console.error("Error fetching users:", error);
+        res.status(500).json({ message: "Internal server error" });
+    }
+});
+app.delete("/api/admin/users/:userId", requireAdmin, async (req, res) => {
+    try {
+        const userId = Number(req.params.userId);
+        if (!Number.isInteger(userId) || userId <= 0) {
+            return res.status(400).json({ message: "Invalid user ID" });
+        }
+        const deleteCount = await run("DELETE FROM users WHERE id = $1", [userId]);
+        if (deleteCount === 0) {
+            return res.status(404).json({ message: "User not found" });
+        }
+        res.status(204).send();
+    } catch (error) {
+        console.error("Error deleting user:", error);
+        res.status(500).json({ message: "Internal server error" });
+    }
+});
 
 app.listen(PORT, () => {
     console.log(`Server running at http://localhost:${PORT}`);
