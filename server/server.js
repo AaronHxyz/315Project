@@ -335,13 +335,18 @@ app.delete("/api/users/@me/games/:saveType/:gameType-:gameId", requireLogin, asy
 
 app.get("/api/v1/games/browse", async (req, res) => {
     try {
-        const games = await getBrowseGames();
-        res.json(games);
+        const page = Math.max(1, parseInt(req.query.page) || 1);
+        const filter = req.query.filter || "";
+        const sort = req.query.sort || "newest";
+
+        const result = await getBrowseGames(page, filter, sort);
+
+        res.json(result);
     } catch (error) {
         console.error("Error fetching Browse games:", error);
         res.status(500).json({ message: "Failed to fetch games" });
     }
-});
+})
 
 // ==========================================
 // 2b. Update current user profile

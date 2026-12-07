@@ -1,152 +1,134 @@
 import "/src/assets/css/index.css";
-import { useState, useEffect } from 'react';
+import { useState, useEffect } from "react";
 import { GameGrid } from "/src/components/GameCard/GameGrid";
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams } from "react-router-dom";
 import { getBrowseGames } from "../api";
 
-// FLAGS: BITMAP OF BOOL FLAGS
-//  0: no flags set
-//  1<<0: new
-//  1<<1: trending
-
-export default function BrowseGames() {
-
+export default function Browse() {
     const [searchParams, setSearchParams] = useSearchParams();
 
     const [games, setGames] = useState([]);
+    const [total, setTotal] = useState(0);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
 
-    // Read the initial filter and sort values from the URL
-    const [filter, setFilter] = useState(
-        filterToFlags(searchParams.get('filter') || '')
-    );
-    const [filterValue, setFilterValue] = useState(
-        searchParams.get('filter') || ''
-    );
-    const [sort, setSort] = useState(
-        searchParams.get('sort') || 'newest'
-    );
+    const filterValue = searchParams.get("filter") || "";
+    const sort = searchParams.get("sort") || "newest";
+    const page = Math.max(1, parseInt(searchParams.get("page") || "1", 10) || 1);
 
-    // Fetch games from IGDB when the page loads
+    const gamesPerPage = 30;
+    const totalPages = Math.ceil(total / gamesPerPage);
+
     useEffect(() => {
+        let active = true;
+
         async function loadGames() {
+            setLoading(true);
+            setError("");
+
             try {
-                const data = await getBrowseGames();
-                setGames(data);
+                const data = await getBrowseGames(page, filterValue, sort);
+
+                if (active) {
+                    setGames(data.games);
+                    setTotal(data.total);
+                }
             } catch (error) {
                 console.error("Error loading Browse games:", error);
-                setError("Could not load games.");
+
+                if (active) {
+                    setError("Could not load games.");
+                }
             } finally {
-                setLoading(false);
+                if (active) {
+                    setLoading(false);
+                }
             }
         }
 
         loadGames();
-    }, []);
 
-    // Translate comma separated filters into bitmap flags
-    function filterToFlags(filter) {
-        let flags = 0;
-        let filters = new Set(filter.split(','));
+        return () => {
+            active = false;
+        };
+    }, [page, filterValue, sort]);
 
-        for (let f of filters) {
-            switch (f) {
-                case 'new':
-                    flags |= 1 << 0;
-                    break;
-                case 'trending':
-                    flags |= 1 << 1;
-                    break;
+    function updateFilterForm(newFilter) {
+        const params = new URLSearchParams(searchParams);
+
+        if (newFilter) {
+            params.set("filter", newFilter);
+        } else {
+            params.delete("filter");
+        }
+
+        params.delete("page");
+        setSearchParams(params);
+    }
+
+    function updateSortForm(newSort) {
+        const params = new URLSearchParams(searchParams);
+
+        if (newSort === "newest") {
+            params.delete("sort");
+        } else {
+            params.set("sort", newSort);
+        }
+
+        params.delete("page");
+        setSearchParams(params);
+    }
+
+    function changePage(newPage) {
+        const params = new URLSearchParams(searchParams);
+
+        if (newPage === 1) {
+            params.delete("page");
+        } else {
+            params.set("page", newPage);
+        }
+
+        setSearchParams(params);
+    }
+
+    function getPageNumbers() {
+        const pages = [];
+
+        for (let i = 1; i <= totalPages; i++) {
+            if (
+                i === 1 ||
+                i === totalPages ||
+                (i >= page - 2 && i <= page + 2)
+            ) {
+                pages.push(i);
+            } else if (
+                i === page - 3 ||
+                i === page + 3
+            ) {
+                pages.push("...");
             }
         }
 
-        return flags;
+        return pages;
     }
 
-    function updateFilterForm(filter) {
-        // Update the URL with the new filter
-        const params = new URLSearchParams(searchParams);
-
-        if (filter) {
-            params.set('filter', filter);
-        } else {
-            params.delete('filter');
-        }
-
-        setSearchParams(params);
-
-        setFilterValue(filter);
-        setFilter(filterToFlags(filter));
+    if (loading && games.length === 0) {
+        return <p>Loading games...</p>;
     }
 
-    function updateSortForm(sort) {
-        // Update the URL with the new sort order
-        const params = new URLSearchParams(searchParams);
-
-        params.set('sort', sort);
-        setSearchParams(params);
-
-        setSort(sort);
-    }
-
-    // Update filter and sort state if the URL changes
-    useEffect(() => {
-        const newFilter = searchParams.get('filter') || '';
-        const newSort = searchParams.get('sort') || 'newest';
-
-        setFilterValue(newFilter);
-        setFilter(filterToFlags(newFilter));
-        setSort(newSort);
-    }, [searchParams]);
-
-    // Sort games based on selected sort option
-    const sortedGames = [...games].sort((a, b) => {
-        switch (sort) {
-            case 'oldest':
-                return a.publishedAt - b.publishedAt;
-            case 'az':
-                return a.title.localeCompare(b.title);
-            case 'za':
-                return b.title.localeCompare(a.title);
-            case 'newest':
-            default:
-                return b.publishedAt - a.publishedAt;
-        }
-    });
-
-    if (loading) {
-        return (
-            <div className="container">
-                <p>Loading games...</p>
-            </div>
-        );
-    }
-
-    if (error) {
-        return (
-            <div className="container">
-                <p>{error}</p>
-            </div>
-        );
+    if (error && games.length === 0) {
+        return <p>{error}</p>;
     }
 
     return (
         <div className="container">
-
             <h1>Browse All Games</h1>
 
             <div className="browse-filters">
-
                 <div className="filter">
                     <p>Filter by:</p>
 
-                    <select
-                        className="browse-filter"
-                        id="serverFilter"
-                        value={filterValue}
-                        onChange={(event) => updateFilterForm(event.target.value)}
-                    >
+                    <select value={filterValue} onChange={(e) => updateFilterForm(e.target.value)}>
                         <option value="">All</option>
                         <option value="new">New</option>
                         <option value="trending">Trending</option>
@@ -157,24 +139,56 @@ export default function BrowseGames() {
                 <div className="filter">
                     <p>Sort by:</p>
 
-                    <select
-                        className="browse-filter"
-                        id="serverSort"
-                        value={sort}
-                        onChange={(event) => updateSortForm(event.target.value)}
-                    >
+                    <select value={sort}onChange={(e) => updateSortForm(e.target.value)}>
                         <option value="newest">Newest</option>
                         <option value="oldest">Oldest</option>
                         <option value="az">A-Z</option>
                         <option value="za">Z-A</option>
                     </select>
                 </div>
-
             </div>
 
-            <GameGrid
-                games={sortedGames} hasLimit={false} flags={filter}/>
+            {error && <p>{error}</p>}
 
+            {loading ? (
+                <p>Loading games...</p>
+            ) : (
+                <>
+                    <GameGrid games={games} hasLimit={false} />
+
+                    {totalPages > 1 && (
+                        <div className="pagination">
+                            <button onClick={() => changePage(page - 1)} disabled={page === 1} className="pagination-button" >
+                                Previous
+                            </button>
+
+                            {getPageNumbers().map((pageNumber, index) => (
+                                pageNumber === "..." ? (
+                                    <span key={`ellipsis-${index}`}>
+                                        ...
+                                    </span>
+                                ) : (
+                                    <button key={pageNumber} onClick={() => changePage(pageNumber)} className={`pagination-button ${page === pageNumber ? "active" : ""}`}>
+                                        {pageNumber}
+                                    </button>
+                                )
+                            ))}
+
+                            <button onClick={() => changePage(page + 1)} disabled={page === totalPages} className="pagination-button">
+                                Next
+                            </button>
+                        </div>
+                    )}
+
+                    <p className="pagination-info">
+                        Showing {total === 0 ? 0 : (page - 1) * gamesPerPage + 1}
+                        {" - "}
+                        {Math.min(page * gamesPerPage, total)}
+                        {" of "}
+                        {total} games
+                    </p>
+                </>
+            )}
         </div>
     );
 }

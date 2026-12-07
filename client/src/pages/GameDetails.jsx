@@ -153,7 +153,7 @@ function GameDetails({loggedInUser}) {
                             Save Game
                         </button>
                         { showSaveGame && (
-                            <SaveGame shown={showSaveGame} gameId={game.id} isLocal={game.localGame} userName={loggedInUser.username} />
+                            <SaveGame shown={showSaveGame} gameId={game.id} isLocal={game.localGame} userName={loggedInUser.username} onSaveSuccess={() => navigate(`/profile/${loggedInUser.username}`)}/>
                         )}
                         </div>
                     )}

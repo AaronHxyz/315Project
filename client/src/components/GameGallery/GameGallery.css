@@ -1,11 +1,20 @@
-/* gallery w/ all screenshots */
-.gallery-images {
-    display: grid;
-    grid-template-columns: repeat(5, 1fr);
-    gap: 15px;
+/* carousel container */
+.gallery-carousel {
+    display: flex;
+    align-items: center;
+    gap: 12px;
     margin-top: 20px;
 }
 
+.gallery-images {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 15px;
+    flex: 1;
+    min-width: 0;
+}
+
+/* thumbnails */
 .gallery-images img {
     width: 100%;
     aspect-ratio: 1 / 1;
@@ -14,7 +23,33 @@
     cursor: pointer;
 }
 
-/* dark background */
+/* carousel arrows */
+.gallery-arrow {
+    flex-shrink: 0;
+    width: 40px;
+    height: 40px;
+    border: none;
+    border-radius: 50%;
+    background-color: #333;
+    color: white;
+    font-size: 20px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background-color 0.2s;
+}
+
+.gallery-arrow:hover:not(:disabled) {
+    background-color: #555;
+}
+
+.gallery-arrow:disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+}
+
+/* sark background */
 .image-overlay {
     position: fixed;
     top: 0;
