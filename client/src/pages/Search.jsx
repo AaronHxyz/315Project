@@ -33,18 +33,7 @@ export default function SearchGames(){
                     return 
                 }
 
-                const formattedGames = results.map(game => ({
-                    id: game.id,
-                    title: game.name,
-                    cover: game.cover?.url
-                        ? `https:${game.cover.url.replace("t_thumb", "t_cover_big")}`
-                        : "",
-                    publishedAt: game.first_release_date || 0,
-                    genres: game.genres?.map(genre => genre.name) || [],
-                    platforms: [],
-                    description: game.summary || "No description available." }));
-
-                setGames(formattedGames);
+                setGames(results);
             } catch (err) {
                 if (active) {
                     setError(err.message);
@@ -116,7 +105,7 @@ export default function SearchGames(){
             </div>
             <p>Listing Games for '{q}'</p>
 
-            {loading && <p>Searching IGDB...</p>}
+            {loading && <p>Searching games...</p>}
 
             {error && <p>{error}</p>}
 

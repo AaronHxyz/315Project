@@ -160,7 +160,8 @@ async function getBrowseGames(page = 1, filter = "", sort = "newest") {
         newest: "first_release_date desc",
         oldest: "first_release_date asc",
         az: "name asc",
-        za: "name desc"
+        za: "name desc",
+        popular: "total_rating_count desc"
     };
 
     const sortOrder = sortOptions[sort] || sortOptions.newest;

@@ -108,13 +108,7 @@ app.post("/api/login", async (req, res) => {
         if (!passwordMatches) {
             return res.status(401).json({ message: "Invalid username or password" });
         }
-        req.session.user = {
-            id: id,
-            username: username,
-            role: role,
-            created_at: created_at,
-            email: email
-        }
+        req.session.user = {id: id, username: username, role: role, created_at: created_at, email: email}
         res.status(204).send();
     } catch (error) {
         console.error("Error during login:", error);
@@ -138,17 +132,47 @@ app.get("/api/igdb/search", async (req, res) => {
     try {
         const query = req.query.q;
 
-        if (!query || typeof query !== "string") {
-            return res.status(400).json({ message: "A search query is required" });
+        if (!query || !query.trim()) {
+            return res.json([]);
         }
 
-        const games = await searchGames(query);
-        res.json(games);
+        const igdbGames = await searchGames(query);
+        const localGames = await get(
+            `SELECT id, title, description, company, published_at,
+                    platforms, cover_splash
+             FROM public."Games"
+             WHERE internal_status = 'public'
+             AND title ILIKE $1`,
+            [`%${query.trim()}%`]
+        );
+
+        const formattedIGDB = igdbGames.map(game => ({
+            id: game.id,
+            game_type: 0,
+            title: game.name,
+            cover: game.cover?.url ? `https:${game.cover.url.replace("t_thumb", "t_cover_big")}` : "",
+            publishedAt: game.first_release_date || 0,
+            genres: game.genres?.map(genre => genre.name) || [],
+            platforms: [],
+            description: game.summary || "No description available."
+        }));
+
+        const formattedLocal = localGames.map(game => ({
+            id: game.id,
+            game_type: 1,
+            title: game.title,
+            cover: game.cover_splash ? `${req.protocol}://${req.get('host')}/api/games/${game.id}/cover.webp` : "",
+            publishedAt: game.published_at ? Math.floor(new Date(game.published_at).getTime() / 1000) : 0,
+            genres: [],
+            platforms: Array.isArray(game.platforms)? game.platforms : [],
+            description: game.description || "No description available."
+        }));
+
+        res.json([...formattedIGDB, ...formattedLocal]);
 
     } catch (error) { 
-        console.error("IGDB search error:", error);
-
-         res.status(500).json({ message: "Failed to search IGDB" });
+        console.error("Error searching games:", error);
+        res.status(500).json({ error: "Failed to search for games" });
     }
 });
 
@@ -408,12 +432,11 @@ app.patch("/api/users/@me", requireLogin, async (req, res) => {
 
 app.put("/api/users/@me/avatar", requireLogin, express.raw({ type: 'image/*', limit: '10mb' }), async (req, res) => {
     try {
-        // Ensure bytes were received
         if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
             return res.status(400).json({ error: 'No image bytes provided' });
         }
 
-        // Resize the image to 256x256 using sharp
+        // resize the image to 256x256
         const webpBuffer = await sharp(req.body)
             .resize(256, 256)
             .webp({ quality: 80 })
@@ -597,7 +620,6 @@ app.patch("/api/games/:gameId", requireLogin, async (req, res) => {
         if (!Number.isInteger(gameId) || gameId <= 0) {
             return res.status(400).json({ message: "Invalid game ID" });
         }
-        // If not admin check if the user is the creator of the game
         if (!req.session.user.role || req.session.user.role !== "admin") {
             const game = await getOne("SELECT * FROM public.\"Games\" WHERE id = $1 AND created_by = $2", [gameId, req.session.user.id]);
             if (!game) {
@@ -705,7 +727,6 @@ app.put("/api/games/:gameId/cover", requireLogin, express.raw({ type: 'image/*',
             return res.status(400).json({ message: "Invalid game ID" });
         }
         
-        // If not admin check if the user is the creator of the game
         if (!req.session.user.role || req.session.user.role !== "admin") {
             const game = await getOne("SELECT * FROM public.\"Games\" WHERE id = $1 AND created_by = $2", [gameId, req.session.user.id]);
             if (!game) {
@@ -713,12 +734,11 @@ app.put("/api/games/:gameId/cover", requireLogin, express.raw({ type: 'image/*',
             }
         }
 
-        // Ensure bytes were received
         if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
             return res.status(400).json({ error: 'No image bytes provided' });
         }
 
-        // Resize to 264x352 (t_cover_big) using sharp
+        // resize to 264x352 (t_cover_big)
         const webpBuffer = await sharp(req.body)
             .resize(264, 352)
             .webp({ quality: 80 })
@@ -743,7 +763,6 @@ app.post("/api/games/:gameId/images", requireLogin, express.raw({ type: 'image/*
             return res.status(400).json({ message: "Invalid game ID" });
         }
 
-        // If not admin check if the user is the creator of the game
         if (!req.session.user.role || req.session.user.role !== "admin") {
             const game = await getOne("SELECT * FROM public.\"Games\" WHERE id = $1 AND created_by = $2", [gameId, req.session.user.id]);
             if (!game) {
@@ -751,13 +770,12 @@ app.post("/api/games/:gameId/images", requireLogin, express.raw({ type: 'image/*
             }
         }
 
-        // Ensure bytes were received
         if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
             return res.status(400).json({ error: 'No image bytes provided' });
         }
 
 
-        // Resize image to Nx512 keep aspect ratio using sharp
+        // Resize image to Nx512 keep aspect ratio
         const resizedBuffer = await sharp(req.body)
             .resize({ width: null, height: 512, fit: 'inside' })
             .webp({ quality: 80 })
@@ -845,7 +863,7 @@ app.get("/api/admin/server-stats", requireAdmin, async (req, res) => {
 app.get("/api/admin/games/pending", requireAdmin, async (req, res) => {
     try {
         const pendingGames = await get("SELECT * FROM public.\"Games\" WHERE internal_status = 'in_review'");
-        // Set cover_splash to true/false based on whether it exists
+        // set cover_splash to true/false based on whether it exists
         pendingGames.forEach(game => {
             game.cover_splash = game.cover_splash ? true : false;
             game.cover = game.cover_splash ? req.protocol + '://' + req.get('host') + '/api/games/' + game.id + '/cover.webp' : null;
