@@ -1,12 +1,11 @@
 // arranges multiple game card components into a grid layout
-
 import { GameCard, GameCardList } from "./GameCard";
 import "./GameGrid.css";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
 
-export function GameGrid({ games, title = null, hasLimit = true, filter="", flags=0 }) {
+export function GameGrid({ games, title = null, hasLimit = true, filter="", flags=0, viewAllLink = "/browse" }) {
     const limit = hasLimit ? 5 : games.length;
     return (
         <div className="game-grid-container">
@@ -14,7 +13,7 @@ export function GameGrid({ games, title = null, hasLimit = true, filter="", flag
                 {title && <h2>{title}</h2>}
                 {games.length > limit && (
                     // <Link to={filter ? `/browse?filter=${filter}` : '/browse'} className="btn-link">View All</Link>
-                    <Link to="/browse" className="btn-link">View All</Link>
+                    <Link to={viewAllLink} className="btn-link">View All</Link>
                 )}
             </div>
             <div className="game-grid">

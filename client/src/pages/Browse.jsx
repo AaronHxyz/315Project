@@ -140,6 +140,7 @@ export default function Browse() {
                     <p>Sort by:</p>
 
                     <select value={sort}onChange={(e) => updateSortForm(e.target.value)}>
+                        <option value="popular">Most Popular</option>
                         <option value="newest">Newest</option>
                         <option value="oldest">Oldest</option>
                         <option value="az">A-Z</option>
