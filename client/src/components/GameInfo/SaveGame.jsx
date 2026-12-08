@@ -3,7 +3,7 @@ import "./GameInfo.css";
 import {useEffect, useState} from "react";
 import {fetchSavedGameUser, updateSavedGame} from "../../api";
 
-export function SaveGame({ shown, gameId, isLocal, userName }) {
+export function SaveGame({ shown, gameId, isLocal, userName, onSaveSuccess }) {
     const [savedState, setSavedState] = useState(null);
 
     useEffect(() => {
@@ -35,17 +35,27 @@ export function SaveGame({ shown, gameId, isLocal, userName }) {
 
     async function handleSaveGame(saveType, isSaved) {
         try {
-            await updateSavedGame(gameId, isLocal, saveType, isSaved);
+            const success = await updateSavedGame(gameId, isLocal, saveType, isSaved);
+
+            if (!success) {
+                throw new Error("Failed to save game.");
+            }
 
             const checkboxStates = {
                 wishlisted: false,
                 currently_playing: false,
                 favorite: false,
             };
+
             if (isSaved) {
                 checkboxStates[saveType] = true;
             }
+
             setSavedState(checkboxStates);
+
+            if (isSaved) {
+                onSaveSuccess();
+            }
         } catch (error) {
             console.error("Error updating saved game:", error);
         }

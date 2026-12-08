@@ -49,9 +49,9 @@ export default function HomePage(){
             {!loading && !error && (
                 <>
 
-                    <GameGrid games={trendingGames} title="MOST POPULAR" filter="trending"/>
+                    <GameGrid games={trendingGames} title="MOST POPULAR" viewAllLink="/browse?sort=popular"/>
 
-                    <GameGrid games={newGames} title="NEW GAMES" filter="new"/>
+                    <GameGrid games={newGames} title="NEW GAMES" viewAllLink="/browse?sort=newest"/>
                     
                 </>
             )}
