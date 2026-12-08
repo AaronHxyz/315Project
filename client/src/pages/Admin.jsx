@@ -3,113 +3,70 @@ import "/src/assets/css/index.css";
 import { useState, useEffect } from 'react'
 import { GameGrid } from "/src/components/GameCard/GameGrid";
 import { useSearchParams, Link } from 'react-router-dom';
+import { call } from "../api";
+import blankIcon from "../assets/blankIcon.png";
+import "./Admin.css";
 
-const games = [
-    {
-        id: 1,
-        title: "Zelda",
-        cover: "/dev/gameCovers/zelda.webp",
-        publishedAt: 1510876800,
-        flags: 2
-    },
-    {
-        id: 2,
-        title: "Valheim",
-        cover: "/dev/gameCovers/valheim.webp",
-        publishedAt: 1613088000,
-        flags: 0
-    },
-    {
-        id: 3,
-        title: "Rob Run",
-        cover: "/dev/gameCovers/rob_run.webp",
-        publishedAt: 1683504000,
-        flags: 1
-    },
-    {
-        id: 4,
-        title: "Enshrouded",
-        cover: "/dev/gameCovers/enshrouded.webp",
-        publishedAt: 1705968000,
-        flags: 3
-    },
-    {
-        id: 5,
-        title: "Phantom Blade",
-        cover: "/dev/gameCovers/phantomBlade.webp",
-        publishedAt: 1707177600,
-        flags: 1
-    },
-    {
-        id: 6,
-        title: "Call of Duty",
-        cover: "/dev/gameCovers/callOfDuty.webp",
-        publishedAt: 1099872000,
-        flags: 2
-    },
-    {
-        id: 7,
-        title: "Nomad Drive",
-        cover: "/dev/gameCovers/NomadDrive.webp",
-        publishedAt: 1672531200,
-        flags: 0
-    },
-    {
-        id: 8,
-        title: "TCG Card Shop",
-        cover: "/dev/gameCovers/TcgCardShop.webp",
-        publishedAt: 1636416000,
-        flags: 3
-    },
-    {
-        id: 9,
-        title: "War Dogs",
-        cover: "/dev/gameCovers/WarDogs.webp",
-        publishedAt: 1654041600,
-        flags: 2
-    },
-    {
-        id: 10,
-        title: "Wolverine",
-        cover: "/dev/gameCovers/Wolverine.webp",
-        publishedAt: 1741737600,
-        flags: 3
-    },
-    {
-        id: 11,
-        title: "Control Resonant",
-        cover: "/dev/gameCovers/ControlResonant.webp",
-        publishedAt: 1724976000,
-        flags: 0
-    },
-    {
-        id: 12,
-        title: "Dawn Walker",
-        cover: "/dev/gameCovers/DawnWalker.webp",
-        publishedAt: 1742947200,
-        flags: 1
-    },
-];
+export function AdminHome({user}){
+    if (!user || user.role !== "admin") {
+        return (
+            <div className="container">
+                <h1>Access Denied</h1>
+                <p>You do not have permission to access this page.</p>
+            </div>
+        );
+    }
 
-export function AdminHome(){
+    const [stats, setStats] = useState({
+        users: "...",
+        games: "...",
+        pendingGames: "...",
+        comments: "...",
+    });
+
+    useEffect(() => {
+        async function fetchStats() {
+            try {
+                const userCount = await call("/admin/server-stats", "GET");
+                setStats(userCount);
+            } catch (error) {
+                console.error("Error fetching admin stats:", error);
+            }
+        };
+
+        fetchStats();
+    }, []);
+
     return (
         <div className="container">
             <h1>Welcome Admin!</h1>
-            <p>There are <strong>{games.length}</strong> published games.</p>
-            <p><strong>{games.length}</strong> games need to be reviewed.</p>
-            <p>The platform has <strong>1</strong> registered users.</p>
+            <p>There are <strong>{stats.games}</strong> published games with <strong>{stats.comments}</strong> comments combined.</p>
+            <p><strong>{stats.pendingGames}</strong> games need to be reviewed.</p>
+            <p>The platform has <strong>{stats.users}</strong> registered users.</p>
 
             <h1>Game Management</h1>
             <Link className="btn btn-secondary" to="/admin/manage">Manage Games</Link>
             <h1>User Management</h1>
-            <Link className="btn btn-secondary" to="#">Manage Users</Link>
+            <Link className="btn btn-secondary" to="/admin/users">Manage Users</Link>
         </div>
     )
 }
 
 export function AdminManage(){
 
-    // TOOD: Filter from DB to only pending games
+    const [games, setGames] = useState([]);
+    useEffect(() => {
+        async function fetchPendingGames() {
+            try {
+                const pendingGames = await call("/admin/games/pending", "GET");
+                setGames(pendingGames);
+            } catch (error) {
+                console.error("Error fetching pending games:", error);
+            }
+        };
+
+        fetchPendingGames();
+    }, []);
     
 
     function updateSortForm(sort){
@@ -126,14 +83,14 @@ export function AdminManage(){
     const sortedGames = [...games].sort((a, b) => {
         switch (sort) {
             case 'oldest':
-                return a.publishedAt - b.publishedAt;
+                return new Date(a.created_at) - new Date(b.created_at);
             case 'az':
                 return a.title.localeCompare(b.title);
             case 'za':
                 return b.title.localeCompare(a.title);
             case 'newest':
             default:
-                return b.publishedAt - a.publishedAt;
+                return new Date(b.created_at) - new Date(a.created_at);
         }
     });
 
@@ -168,19 +125,120 @@ export function AdminManage(){
     )
 }
 
-export function AdminGameManage({ game }){
+export function AdminManageUsers(){
+
+    const [users, setUsers] = useState([]);
+    async function fetchUsers() {
+        try {
+            const users = await call("/admin/users", "GET");
+            setUsers(users);
+        } catch (error) {
+            console.error("Error fetching users:", error);
+        }
+    };
+
+    useEffect(() => {
+        
+        fetchUsers();
+    }, []);
+
+    async function deleteUser(userId) {
+        if (!window.confirm("Are you sure you want to delete this user? This action cannot be undone.")) {
+            return;
+        }
+        try {
+            const response = await call(`/admin/users/${userId}`, "DELETE");
+            alert(`User deleted successfully.`);
+            // Refresh the user list
+            fetchUsers();
+        }
+        catch (error) {
+            console.error("Error deleting user:", error);
+            alert("Failed to delete user.");
+        }
+    }
+
+    return (
+        <div className="container">
+            <h1>Manage Users</h1>
+            <div className="user-list">
+                {users.map(user => (
+                    <AdminUserObject user={user} onDelete={deleteUser} />
+                ))}
+                {users.length === 0 && (
+                    <p>Loading...</p>
+                )}
+            </div>
+        </div>
+    );
+}
+
+export function AdminGameManage({ game, setGame }) {
+
+    async function setStatus(newStatus){
+        try {
+            const response = await call(`/admin/games/${game.id}/status`, "PUT", { status: newStatus });
+            alert(`Game status updated to ${newStatus}`);
+            game.internal_status = newStatus;
+            setGame({ ...game });
+        } catch (error) {
+            console.error("Error updating game status:", error);
+            alert("Failed to update game status.");
+        }
+    }
+
+
+    if (game.internal_status == "in_review"){
+        return (
+            <div className="admin-controls">
+                <button onClick={()=>setStatus("public")} className="btn btn-sm btn-success">APPROVE</button>
+                <button onClick={()=>setStatus("denied")} className="btn btn-sm btn-danger">REJECT</button>
+            </div>
+        )
+    }
+    if (game.internal_status == "denied"){
+        return (
+            <div className="admin-controls">
+                <button onClick={()=>setStatus("public")} className="btn btn-sm btn-success">APPROVE</button>
+            </div>
+        )
+    }
+    if (game.internal_status == "public"){
+        return (
+            <div className="admin-controls">
+                <button onClick={()=>setStatus("private")} className="btn btn-sm btn-danger">MAKE PRIVATE</button>
+            </div>
+        )
+    }
+    if (game.internal_status == "private"){
+        return (
+            <div className="admin-controls">
+                <button onClick={()=>setStatus("public")} className="btn btn-sm btn-success">MAKE PUBLIC</button>
+            </div>
+        )
+    }
     return (
         <div className="admin-controls">
-            <div className="admin-controls">
-                <span className="tag tag-secondary">IN REVIEW</span>
-                <Link className="btn btn-sm btn-primary" to="/edit-game">EDIT</Link>
+            <p>Unknown status: {game.internal_status}</p>
+        </div>
+    )
+}
+
+function AdminUserObject({ user, onDelete }) {
+    const avatar = user.has_avatar ? user.avatar_url : blankIcon;
+    return (
+        <div className="admin-user-object">
+            <img src={avatar} alt={`${user.username}'s avatar`} className="admin-user-avatar" />
+            <div className="admin-user-info">
+                <h3>{user.username} ({user.role})</h3>
+                <p>{user.email}</p>
             </div>
-            <div className="admin-controls">
-                <button onClick={()=>alert("Approved game! (not really)")} className="btn btn-sm btn-success">APPROVE</button>
-                <button onClick={()=>alert("Game has been rejected.")} className="btn btn-sm btn-danger">REJECT</button>
+            <div className="admin-user-manage">
+                <Link to={`/profile/${user.username}`} className="btn btn-sm btn-primary">View Profile</Link>
+                <button className="btn btn-sm btn-danger" onClick={() => onDelete(user.id)}>Delete User</button>
             </div>
         </div>
     )
 }
 
-export default { AdminHome, AdminManage, AdminGameManage };
+export default { AdminHome, AdminManage, AdminGameManage, AdminManageUsers };

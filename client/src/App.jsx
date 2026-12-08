@@ -14,7 +14,7 @@ import EditGame from "./pages/EditGame";
 import AddGame from "./pages/AddGame";
 import EditProfile from "./pages/EditProfile";
 
-import {AdminHome, AdminManage} from "./pages/Admin";
+import {AdminHome, AdminManage, AdminManageUsers} from "./pages/Admin";
 import { getMe, logout } from "./api";
 
 export let user = null;
@@ -92,9 +92,9 @@ function App() {
         <Route path="/edit-profile" element={<EditProfile user={currentUser} setUser={setUser} />} />
         <Route path="/edit-game/:id" element={<EditGame user={currentUser} />} />
         <Route path="/add-game" element={<AddGame user={currentUser} />} />
-        <Route path="/admin" element={<AdminHome />} />
+        <Route path="/admin" element={<AdminHome user={currentUser}/>} />
         <Route path="/admin/manage" element={<AdminManage />} />
-
+        <Route path="/admin/users" element={<AdminManageUsers />} />
       </Routes>
     </>
   )

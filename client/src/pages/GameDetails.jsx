@@ -153,7 +153,7 @@ function GameDetails({loggedInUser}) {
                             Save Game
                         </button>
                         { showSaveGame && (
-                            <SaveGame shown={showSaveGame} gameId={game.id} isLocal={game.localGame} userName={loggedInUser.username} />
+                            <SaveGame shown={showSaveGame} gameId={game.id} isLocal={game.localGame} userName={loggedInUser.username} onSaveSuccess={() => navigate(`/profile/${loggedInUser.username}`)}/>
                         )}
                         </div>
                     )}
@@ -165,8 +165,8 @@ function GameDetails({loggedInUser}) {
                                 onClick={() => navigate(`/edit-game/${game.id}`)}>
                                 Edit Game
                             </button>
-                            {loggedInUser.role === "admin" && game.internal_status == "in_review" && (
-                                <AdminGameManage game={game} />
+                            {loggedInUser.role === "admin" && (
+                                <AdminGameManage game={game} setGame={setGame} />
                             )}
                         </>
                     )}

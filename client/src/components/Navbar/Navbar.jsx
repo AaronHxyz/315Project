@@ -42,7 +42,9 @@ function Navbar({ user, onLogout }) {
                                         }
                                     }}> Log Out
                                 </button>
-
+                            )}
+                            {user && user.role === "admin" && (
+                                <Link to="/admin">Admin</Link>
                             )}
                         </div>
                     )}

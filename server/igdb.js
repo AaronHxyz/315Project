@@ -127,14 +127,48 @@ async function getFeaturedGames(filter) {
         
 }
 
-async function getBrowseGames() {
+async function getBrowseGames(page = 1, filter = "", sort = "newest") {
     const token = await getAccessToken();
     const now = Math.floor(Date.now() / 1000);
     const yearAgo = now - (365 * 24 * 60 * 60);
+    const limit = 30;
+    const offset = (page - 1) * limit;
+
+    let conditions = [
+        "cover != null",
+        "first_release_date != null",
+        `first_release_date < ${now}`
+    ];
+
+    const headers = {
+        "Client-ID": process.env.IGDB_CLIENT_ID,
+        "Authorization": `Bearer ${token}`,
+        "Content-Type": "text/plain"
+    };
+
+    if (filter === "new" || filter === "new,trending") {
+        conditions.push(`first_release_date > ${yearAgo}`);
+    }
+
+    if (filter === "trending" || filter === "new,trending") {
+        conditions.push("total_rating_count >= 50");
+    }
+
+    const whereClause = `where ${conditions.join(" & ")}`;
+
+    const sortOptions = {
+        newest: "first_release_date desc",
+        oldest: "first_release_date asc",
+        az: "name asc",
+        za: "name desc",
+        popular: "total_rating_count desc"
+    };
+
+    const sortOrder = sortOptions[sort] || sortOptions.newest;
 
     const response = await fetch(`${IGDB_BASE_URL}/games`, {
         method: "POST",
-        headers: {"Client-ID": process.env.IGDB_CLIENT_ID,"Authorization": `Bearer ${token}`,"Content-Type": "text/plain",},
+        headers,
         body: `
             fields
                 name,
@@ -145,11 +179,10 @@ async function getBrowseGames() {
                 rating_count,
                 total_rating,
                 total_rating_count;
-            where cover != null
-                & first_release_date != null
-                & first_release_date < ${now};
-            sort first_release_date desc;
-            limit 50;
+            ${whereClause};
+            sort ${sortOrder};
+            limit ${limit};
+            offset ${offset};
         `,
     });
 
@@ -159,16 +192,19 @@ async function getBrowseGames() {
 
     const games = await response.json();
 
-    return games.map(game => {
+    const countResponse = await fetch(`${IGDB_BASE_URL}/games/count`, {method: "POST", headers, body: `${whereClause};`});
+
+    if (!countResponse.ok) {
+        throw new Error("Failed to retrieve Browse game count from IGDB");
+    }
+
+    const countData = await countResponse.json();
+
+    const mappedGames = games.map(game => {
         let flags = 0;
 
-        if (game.first_release_date > yearAgo) {
-            flags |= 1 << 0;
-        }
-
-        if (game.total_rating_count >= 50) {
-            flags |= 1 << 1;
-        }
+        if (game.first_release_date > yearAgo) flags |= 1 << 0;
+        if (game.total_rating_count >= 50) flags |= 1 << 1;
 
         return {
             id: game.id,
@@ -185,6 +221,8 @@ async function getBrowseGames() {
             flags,
         };
     });
+
+    return {games: mappedGames, total: countData.count};
 }
 
 async function fetchGamesByIds(ids) {
