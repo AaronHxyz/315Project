@@ -1,3 +1,6 @@
+-- Crypto function
+CREATE EXTENSION IF NOT EXISTS pgcrypto SCHEMA public;
+
 -- ENUMS
 CREATE TYPE public."assetType" AS ENUM (
     'banner',
@@ -148,9 +151,9 @@ INSERT INTO public."GameComments" VALUES (19, 322504, 3, 'Hello there', '2026-11
 INSERT INTO public."GameComments" VALUES (20, 322504, 2, 'Hello World', '2026-11-29 21:41:27.824126', '2026-11-29 21:41:27.824126', 0);
 INSERT INTO public."GameComments" VALUES (28, 135400, 2, 'Great game', '2026-11-30 18:00:07.010536', '2026-11-30 18:00:07.010536', 0);
 INSERT INTO public."GameComments" VALUES (32, 1, 2, 'hi', '2026-11-30 18:53:10.284702', '2026-11-30 18:53:10.284702', 0);
-INSERT INTO public."GameComments" VALUES (37, 135400, 33, 'Amazing game', '2026-11-30 19:09:29.335606', '2026-11-30 19:09:29.335606', 0);
-INSERT INTO public."GameComments" VALUES (40, 1020, 5, 'comment test', '2026-11-30 20:58:27.34867', '2026-11-30 20:58:27.34867', 0);
-INSERT INTO public."GameComments" VALUES (62, 54, 33, 'very cool game', '2026-12-01 19:51:37.438415', '2026-12-01 19:51:37.438415', 0);
+INSERT INTO public."GameComments" VALUES (37, 135400, 2, 'Amazing game', '2026-11-30 19:09:29.335606', '2026-11-30 19:09:29.335606', 0);
+INSERT INTO public."GameComments" VALUES (40, 1020, 3, 'comment test', '2026-11-30 20:58:27.34867', '2026-11-30 20:58:27.34867', 0);
+INSERT INTO public."GameComments" VALUES (62, 54, 2, 'very cool game', '2026-12-01 19:51:37.438415', '2026-12-01 19:51:37.438415', 0);
 INSERT INTO public."GameComments" VALUES (63, 54, 2, 'TEST COMMENT', '2026-12-01 20:33:30.608392', '2026-12-01 20:33:30.608392', 0);
 INSERT INTO public."GameComments" VALUES (64, 54, 2, 'TEST 2', '2026-12-01 20:33:39.285314', '2026-12-01 20:33:39.285314', 1);
 INSERT INTO public."GameComments" VALUES (73, 70, 2, 'hello', '2026-12-01 22:35:35.142645', '2026-12-01 22:35:35.142645', 1);
